@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "etalon"
+version = "0.1.0"
+description = "Where every word and every letter of a known text begins and ends in its sound. No model, no training: numpy only."
+readme = "README.md"
+requires-python = ">=3.9"
+# num2words reads out numbers written in digits, for languages Etalon has no table of its own for.
+# Only its one function num2words(n, lang=...) is used. The range lets fixes in, and keeps out a
+# version that could change that function; if a call fails, Etalon drops the digits and goes on.
+dependencies = ["numpy", "num2words>=0.5.14,<0.6"]
+
+[project.scripts]
+etalon = "etalon.cli:main"
+
+[tool.setuptools]
+packages = ["etalon"]
+
+[tool.setuptools.package-data]
+etalon = ["*.html", "data/*.npy", "data/*.pkl"]
+
+[project.optional-dependencies]
+hf = ["huggingface_hub", "pyarrow"]
+dev = ["pytest", "black"]
+
+[tool.black]
+line-length = 110
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Etalon</title>
+<style>
+/* Graphite and brass: an etalon is a metal measuring standard with engraved ticks.
+   Surfaces are dim and close in value, text is off-white, one warm metal accent. */
+:root{
+  color-scheme:dark;
+  --bg:#16191e; --rail:#12151a; --panel:#1d2128; --well:#171b21; --raise:#262b34; --line:#2f3641; --line-2:#3c4552;
+  --ink:#d9dee6; --mut:#929cab; --faint:#687383;
+  --brass:#d3a64e; --brass-dim:#8f733b; --brass-ink:#1a1407; --brass-wash:rgba(211,166,78,.13);
+  --ok:#69b8a4; --warn:#e2876f; --bad:#ef8f86;
+  --r:12px; --r-s:8px; --px:110px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-color:var(--line-2) transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px;border-radius:4px}
+::selection{background:var(--brass);color:var(--brass-ink)}
+[hidden]{display:none !important}
+
+/* ---------- frame: a rail and a bench ---------- */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.rail{background:var(--rail);border-right:1px solid var(--line);padding:26px 16px 18px;display:flex;flex-direction:column;gap:26px;position:sticky;top:0;height:100vh}
+.name{font-size:25px;font-weight:700;letter-spacing:.01em;padding:0 10px 14px;position:relative;color:var(--ink)}
+.name::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:10px;opacity:.9;
+  background:repeating-linear-gradient(90deg,var(--brass) 0 1px,transparent 1px 7px) bottom/100% 5px no-repeat,
+             repeating-linear-gradient(90deg,var(--brass) 0 1px,transparent 1px 35px) bottom/100% 10px no-repeat}
+nav{display:flex;flex-direction:column;gap:4px}
+nav button{display:block;text-align:left;background:none;border:1px solid transparent;border-radius:var(--r-s);padding:10px 12px;color:var(--mut)}
+nav button b{display:block;font-weight:600;color:inherit;font-size:15px}
+nav button span{display:block;font-size:12.5px;color:var(--faint);line-height:1.35;margin-top:1px}
+nav button:hover{background:var(--panel);color:var(--ink)}
+nav button[aria-selected=true]{background:var(--panel);border-color:var(--line);color:var(--ink);box-shadow:inset 3px 0 0 var(--brass)}
+.local{margin-top:auto;font-size:12.5px;color:var(--faint);line-height:1.45;padding:0 10px;display:flex;gap:9px}
+.local::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-top:5px}
+.bench{padding:34px 40px 100px;max-width:1240px;width:100%}
+h1{font-size:25px;line-height:1.2;margin:0 0 6px;font-weight:650;letter-spacing:-.01em}
+.lead{color:var(--mut);margin:0 0 24px;max-width:66ch}
+h2{font-size:13.5px;font-weight:600;color:var(--mut);margin:0 0 10px}
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .rail{position:static;height:auto;flex-direction:row;align-items:center;gap:14px;padding:12px 14px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
+  .name{font-size:19px;padding:0 0 9px;flex:none}.name::after{left:0;right:0}
+  nav{flex-direction:row}nav button span,.local{display:none}nav button{white-space:nowrap;padding:8px 11px}
+  nav button[aria-selected=true]{box-shadow:inset 0 -2px 0 var(--brass)}
+  .bench{padding:22px 16px 80px}
+}
+
+/* ---------- pieces ---------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.btn{background:var(--raise);border:1px solid var(--line-2);border-radius:var(--r-s);padding:9px 14px;min-height:40px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--brass-dim);background:#2b313b}
+.btn:disabled{opacity:.55;cursor:progress}
+.go{background:var(--brass);color:var(--brass-ink);border:0;border-radius:var(--r-s);padding:12px 22px;min-height:46px;font-weight:700;letter-spacing:.005em}
+.go:hover:not(:disabled){filter:brightness(1.08)}
+.go:disabled{background:var(--raise);color:var(--faint);cursor:not-allowed}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field > span{font-size:13px;color:var(--mut)}
+.field small{font-size:12.5px;color:var(--faint);line-height:1.4}
+select,input[type=text],input[type=number],textarea{background:var(--well);border:1px solid var(--line);border-radius:var(--r-s);padding:9px 11px;min-height:42px;width:100%}
+select:hover,input:hover,textarea:hover{border-color:var(--line-2)}
+select.bad{border-color:var(--bad)}
+code{font:13px var(--mono);background:var(--well);border:1px solid var(--line);border-radius:6px;padding:2px 7px;word-break:break-all;color:var(--ink)}
+.why{font-size:13.5px;color:var(--warn);text-align:right;max-width:38ch;margin-left:auto}
+.oops{margin-top:18px;border:1px solid var(--bad);color:var(--bad);border-radius:var(--r);padding:14px 18px;background:var(--panel)}
+.oops b{display:block;margin-bottom:2px}
+.live{margin-top:18px;padding:14px 18px}
+.live b{font-weight:600}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin:10px 0 8px}
+.bar i{display:block;height:100%;width:32%;background:var(--brass);border-radius:2px;animation:run 1.4s ease-in-out infinite}
+@keyframes run{0%{margin-left:-32%}100%{margin-left:100%}}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%;opacity:.45}*{scroll-behavior:auto !important}}
+.line{font:13px/1.5 var(--mono);color:var(--mut);min-height:1.5em;word-break:break-word}
+
+/* ---------- recording: setting up ---------- */
+.wells{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:1px;background:var(--line);border:1px solid var(--line);border-bottom:0;border-radius:var(--r) var(--r) 0 0;overflow:hidden}
+.well{background:var(--panel);padding:16px 18px 18px;display:flex;flex-direction:column;min-height:270px}
+.drop{flex:1;border:1.5px dashed var(--line-2);border-radius:var(--r-s);display:grid;place-items:center;text-align:center;padding:20px;color:var(--mut);background:var(--well);transition:border-color .15s,background .15s;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--brass);background:var(--brass-wash)}
+.drop.has{border-style:solid;border-color:var(--brass-dim)}
+.drop svg{display:block;margin:0 auto 12px;color:var(--brass)}
+.drop b{display:block;color:var(--ink);font-size:16.5px;font-weight:600;margin-bottom:3px;word-break:break-all}
+textarea{flex:1;resize:vertical;min-height:170px;line-height:1.65;font-size:15.5px}
+textarea::placeholder,input::placeholder{color:var(--faint)}
+.count{font-size:12.5px;color:var(--faint);margin-top:8px;min-height:1.3em;font-variant-numeric:tabular-nums}
+.act{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding:16px 18px;border-radius:0 0 var(--r) var(--r)}
+.act .field{width:210px}
+.end{margin-left:auto;display:flex;gap:16px;align-items:center;align-self:center;flex-wrap:wrap;justify-content:flex-end}
+.end .why{margin-left:0}
+details.more{margin:14px 2px 0;color:var(--mut);font-size:14px}
+details.more summary{cursor:pointer;width:max-content}
+details.more .field{margin-top:12px;max-width:340px}
+@media (max-width:760px){.wells{grid-template-columns:1fr}.act .field{width:100%}.end{width:100%;margin-left:0}.end .go{width:100%}.why{text-align:left}}
+
+/* ---------- recording: the result ---------- */
+.sum{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:16px 20px}
+.dial{flex:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:700 21px/1 var(--mono);
+  background:radial-gradient(closest-side,var(--panel) 78%,transparent 80%),conic-gradient(var(--ok) calc(var(--p)*1%),var(--line) 0)}
+.sum.no .dial{background:radial-gradient(closest-side,var(--panel) 78%,transparent 80%),conic-gradient(var(--bad) calc(var(--p)*1%),var(--line) 0);color:var(--bad)}
+.sum .say{flex:1;min-width:240px}
+.sum .say b{font-size:17px;font-weight:650}
+.sum.no .say b{color:var(--bad)}
+.sum p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.facts{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:13px;color:var(--mut);padding:11px 20px;border-top:1px solid var(--line)}
+.facts b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+
+.deck{position:sticky;top:0;z-index:5;background:var(--bg);padding:16px 0 12px;margin-top:6px}
+.ruler{position:relative;height:104px;background:var(--well);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:grab;touch-action:none;user-select:none}
+.ruler:active{cursor:grabbing}
+.track{position:absolute;top:0;bottom:0;left:0;will-change:transform}
+.ticks{position:absolute;left:0;bottom:0;height:30px;opacity:.85;
+  background:repeating-linear-gradient(90deg,var(--brass-dim) 0 1px,transparent 1px calc(var(--px)/5)) bottom/100% 8px no-repeat,
+             repeating-linear-gradient(90deg,var(--brass) 0 1px,transparent 1px var(--px)) bottom/100% 15px no-repeat}
+.sec{position:absolute;bottom:17px;font:11px var(--mono);color:var(--faint);transform:translateX(4px)}
+.blk{position:absolute;top:14px;height:34px;border-radius:6px;background:var(--raise);border:1px solid var(--line-2);font-size:13px;line-height:32px;padding:0 6px;white-space:nowrap;overflow:hidden;cursor:pointer;color:var(--ink)}
+.blk.d2{border-bottom:2px solid var(--warn)}
+.blk.on{background:var(--brass);border-color:var(--brass);color:var(--brass-ink);font-weight:650}
+.needle{position:absolute;top:0;bottom:0;left:26%;width:2px;background:var(--brass);pointer-events:none;box-shadow:0 0 12px rgba(211,166,78,.55)}
+.needle::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:var(--brass)}
+.fade{position:absolute;top:0;bottom:0;width:60px;pointer-events:none}
+.fade.l{left:0;background:linear-gradient(90deg,var(--well),transparent)}.fade.r{right:0;background:linear-gradient(270deg,var(--well),transparent)}
+.ctl{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px}
+.play{width:46px;height:46px;border-radius:50%;border:0;background:var(--brass);color:var(--brass-ink);display:grid;place-items:center;flex:none}
+.play:hover{filter:brightness(1.08)}
+.time{font:14px var(--mono);color:var(--ink);min-width:118px}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:var(--r-s);overflow:hidden}
+.seg button{background:none;border:0;padding:7px 11px;font-size:13px;color:var(--mut);min-height:36px;min-width:36px}
+.seg button + button{border-left:1px solid var(--line-2)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--raise);color:var(--ink)}
+.ctl label{font-size:13.5px;color:var(--mut);display:flex;align-items:center;gap:7px}
+.ctl input[type=checkbox]{accent-color:var(--brass);width:16px;height:16px}
+.keys{margin-left:auto;font-size:12.5px;color:var(--faint)}
+kbd{font:11.5px var(--mono);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--mut);background:var(--panel)}
+
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:18px;align-items:start;margin-top:6px}
+@media (max-width:1080px){.cols{grid-template-columns:1fr}}
+.text{padding:20px 24px;font-size:18.5px;line-height:2.05;color:#cfd5de}
+.text p{margin:0 0 .55em}
+.w{cursor:pointer;border-radius:5px;padding:3px 2px}
+.w:hover{background:var(--raise)}
+.w.d1{text-decoration:underline dotted var(--warn) 2px;text-underline-offset:6px}
+.w.d2{text-decoration:underline solid var(--warn) 2px;text-underline-offset:6px}
+.w.on{background:var(--brass);color:var(--brass-ink)}
+.w.x{color:var(--faint);text-decoration:line-through;cursor:default}
+.side{display:flex;flex-direction:column;gap:18px;position:sticky;top:206px}
+@media (max-width:1080px){.side{position:static}}
+.card{padding:16px}
+.saves{display:grid;gap:6px}
+.saves button{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:var(--well);border:1px solid var(--line);border-radius:var(--r-s);padding:9px 12px}
+.saves button:hover{border-color:var(--brass-dim)}
+.saves b{font:600 13px var(--mono);color:var(--brass)}
+.saves span{font-size:12.5px;color:var(--mut)}
+.weak{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:300px;overflow:auto}
+.weak button{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;border:0;border-radius:6px;padding:6px 8px;text-align:left}
+.weak button:hover{background:var(--raise)}
+.weak time{font:12px var(--mono);color:var(--faint)}
+.hint{font-size:12.5px;color:var(--faint);line-height:1.45;margin:10px 0 0}
+.again{margin-left:auto}
+
+/* ---------- dataset and bank ---------- */
+.form{padding:20px}
+.grp{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.row{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:start}
+.src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.note{margin:10px 0 0;font-size:13.5px;color:var(--mut);word-break:break-word}
+.note.bad{color:var(--bad)}
+.chk{min-height:1.4em}
+.field small.chk.ok{color:var(--ok)}.field small.chk.bad{color:var(--bad);font-weight:600}
+.foot{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.foot small{color:var(--faint);font-size:13px;max-width:52ch}
+.foot .go{flex:none}
+.done{margin-top:18px;padding:18px 20px}
+.tiles{display:flex;gap:30px;flex-wrap:wrap;margin:0 0 14px}
+.tiles div b{display:block;font:700 26px/1.15 var(--mono);color:var(--ink)}
+.tiles div span{font-size:12.5px;color:var(--mut)}
+.where{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:14px;color:var(--mut)}
+
+/* ---------- the window that shows the work ---------- */
+dialog{border:1px solid var(--line-2);border-radius:14px;background:var(--panel);color:var(--ink);padding:22px 24px 18px;width:min(720px,92vw);box-shadow:0 24px 80px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(8,10,13,.72)}
+dialog.bad{border-color:var(--bad)}
+dialog h3{margin:0 0 2px;font-size:18px;font-weight:650}
+.dline{font:13.5px/1.5 var(--mono);color:var(--ink);min-height:3em;word-break:break-word}
+.derr{color:var(--bad);font-weight:600;margin:10px 0;word-break:break-word}
+#dLog{margin:10px 0 0;height:230px;overflow:auto;background:#101317;border:1px solid var(--line);border-radius:var(--r-s);padding:11px 13px;font:12.5px/1.6 var(--mono);white-space:pre-wrap;word-break:break-word;color:var(--mut)}
+.dfoot{display:flex;align-items:center;gap:14px;margin-top:14px}
+#dTime{font:600 14px var(--mono);color:var(--brass)}
+.dnote{color:var(--faint);font-size:13px;flex:1}
+dialog.bad .dnote{visibility:hidden}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="rail">
+  <div class="name">Etalon</div>
+  <nav role="tablist" aria-label="What to do">
+    <button role="tab" data-tab="rec" aria-selected="true"><b>Recording</b><span>One sound file and its text</span></button>
+    <button role="tab" data-tab="set" aria-selected="false"><b>Dataset</b><span>Every row of a dataset</span></button>
+    <button role="tab" data-tab="bank" aria-selected="false"><b>Language bank</b><span>Teach Etalon a new language</span></button>
+  </nav>
+  <div class="local">Runs on this computer only. Nothing you open here is sent anywhere.</div>
+</aside>
+
+<main class="bench">
+
+<!-- ================= a recording ================= -->
+<section id="rec">
+  <div id="setup">
+    <h1>Where every word is in a recording</h1>
+    <p class="lead">Give a recording and the text of what is said in it. Etalon finds where every word and every letter begins and ends.</p>
+    <div class="wells">
+      <div class="well"><h2>The recording</h2>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-describedby="fmeta"><div>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 11v2M7 8v8M11 4v16M15 9v6M19 11v2"/></svg>
+          <b id="fname">Drop a recording here</b><span id="fmeta">or click to choose · wav, mp3, m4a, video…</span></div></div>
+        <input type="file" id="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.opus,.flac,.webm,.mp4" hidden>
+      </div>
+      <div class="well"><h2><label for="txt">The text that is spoken</label></h2>
+        <textarea id="txt" spellcheck="false" placeholder="Paste the text, or drop a .txt or .srt file here."></textarea><div class="count" id="count"></div>
+      </div>
+    </div>
+    <div class="panel act">
+      <label class="field"><span>Language of the speech</span><select id="lang"></select><small id="langNote"></small></label>
+      <label class="field"><span>Voices in the recording</span><select id="slide">
+        <option value="auto">Let Etalon decide</option><option value="video">One speaker (fastest)</option><option value="piece">Several speakers</option></select>
+        <small>With several people, each part is tuned to its own voice.</small></label>
+      <div class="end"><span class="why" id="rWhy" role="status"></span><button class="go" id="goRec" disabled>Lay the text over the sound</button></div>
+    </div>
+    <details class="more"><summary>More settings</summary>
+      <label class="field"><span>Limit for “the text matches the sound” (%)</span><input type="number" id="fit" min="0" max="100" step="1" placeholder="65">
+        <small>Below this limit Etalon warns that the text is probably not from this recording.</small></label>
+    </details>
+  </div>
+  <div id="recWork" class="panel live" hidden><b>Working…</b><div class="bar"><i></i></div><div class="line" id="recLine"></div></div>
+  <div id="recOops" class="oops" hidden><b>That did not work.</b><span></span></div>
+
+  <div id="result" hidden>
+    <div class="panel" id="verdict">
+      <div class="sum" id="sum"><div class="dial" id="pct"></div>
+        <div class="say"><b id="vHead"></b><p id="vBody"></p></div>
+        <button class="btn again" id="again">Another recording</button></div>
+      <div class="facts" id="facts"></div>
+    </div>
+    <div class="deck">
+      <div class="ruler" id="ruler" aria-hidden="true"><div class="track" id="track"><div class="ticks" id="ticks"></div></div>
+        <div class="fade l"></div><div class="fade r"></div><div class="needle"></div></div>
+      <div class="ctl">
+        <button class="play" id="play" aria-label="Play"><svg id="icoPlay" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><svg id="icoPause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z"/></svg></button>
+        <span class="time" id="time">0:00 / 0:00</span>
+        <span class="seg" role="group" aria-label="Speed"><button data-rate="1" aria-pressed="true">1×</button><button data-rate="0.75" aria-pressed="false">0.75×</button><button data-rate="0.5" aria-pressed="false">0.5×</button></span>
+        <span class="seg" role="group" aria-label="Zoom of the ruler"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></span>
+        <label><input type="checkbox" id="one">Play only the clicked word</label>
+        <label><input type="checkbox" id="follow" checked>Follow the text</label>
+        <span class="keys"><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> word by word</span>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="panel text" id="words"></div>
+      <div class="side">
+        <div class="panel card"><h2>Save as</h2><div class="saves">
+          <button data-save="srt"><b>SRT</b><span>subtitles</span></button>
+          <button data-save="vtt"><b>VTT</b><span>subtitles for the web</span></button>
+          <button data-save="json"><b>JSON</b><span>everything, with letters</span></button>
+          <button data-save="tsv"><b>TSV</b><span>a table of the words</span></button>
+          <button data-save="textgrid"><b>TextGrid</b><span>for Praat</span></button></div></div>
+        <div class="panel card"><h2>Worth hearing first</h2><ul class="weak" id="weak"></ul>
+          <p class="hint">The words that fit their sound least — always a tenth of them. They are underlined in the text. Not errors: only where to listen first.</p></div>
+      </div>
+    </div>
+    <audio id="audio" preload="auto"></audio>
+  </div>
+</section>
+
+<!-- ================= a dataset ================= -->
+<section id="set" hidden>
+  <h1>A whole dataset</h1>
+  <p class="lead">Every row has a sound and its text. Etalon adds the times of the words and letters to each row. A dataset on Hugging Face is read row by row, never downloaded whole.</p>
+  <div class="panel form">
+    <div class="grp"><h2>1 · Which dataset</h2>
+      <div class="src"><label class="field"><span>owner/name on Hugging Face, or a folder on this disk</span><input type="text" id="sSrc" placeholder="owner/dataset-name" autocomplete="off" spellcheck="false"></label>
+        <button class="btn" id="sCols">Read columns</button></div>
+      <p class="note" id="sNote" hidden role="status"></p></div>
+    <div class="grp"><h2>2 · Which column holds what</h2>
+      <div class="row">
+        <label class="field"><span>The sound</span><select id="sAudio"></select><small class="chk" id="sAudioChk" role="status"></small></label>
+        <label class="field"><span>The text</span><select id="sText"></select><small class="chk" id="sTextChk" role="status"></small></label>
+        <label class="field"><span>The speaker (if any)</span><select id="sSpeaker"></select><small>With it every speaker is tuned once: faster and surer.</small></label></div></div>
+    <div class="grp"><h2>3 · How</h2>
+      <div class="row">
+        <label class="field"><span>Language of the speech</span><select id="sLang"></select><small id="sLangNote"></small></label>
+        <label class="field"><span>How many rows</span><input type="number" id="sLimit" min="0" value="50"><small>0 = all of them. Leave 50 to try.</small></label>
+        <label class="field"><span>Where to write the result</span><input type="text" id="sOut" placeholder="empty = a temporary folder" autocomplete="off" spellcheck="false"></label></div></div>
+    <div class="foot"><small>The result is the same rows with new columns: words, letters, etalon_slide, etalon_fit, etalon_ok.</small>
+      <div class="end"><span class="why" id="sWhy" role="status"></span><button class="go" id="goSet" disabled>Lay the rows</button></div></div>
+  </div>
+  <div id="setWork" class="panel live" hidden><b>Working…</b><div class="bar"><i></i></div><div class="line" id="setLine"></div></div>
+  <div id="setOops" class="oops" hidden><b>That did not work.</b><span></span></div>
+  <div id="setDone" class="panel done" hidden></div>
+</section>
+
+<!-- ================= a bank ================= -->
+<section id="bank" hidden>
+  <h1>A bank of sounds for a new language</h1>
+  <p class="lead">Etalon needs a bank of sounds for every language. It is made once, from a dataset that already says where every letter is (from another aligner). After that Etalon lays that language by itself. Only for languages that are said the way they are written.</p>
+  <div class="panel form">
+    <div class="grp"><h2>1 · A dataset with letter times</h2>
+      <div class="src"><label class="field"><span>owner/name on Hugging Face, or a folder on this disk</span><input type="text" id="bSrc" placeholder="owner/aligned-dataset" autocomplete="off" spellcheck="false"></label>
+        <button class="btn" id="bCols">Read columns</button></div>
+      <p class="note" id="bNote" hidden role="status"></p></div>
+    <div class="grp"><h2>2 · Which column holds what</h2>
+      <div class="row">
+        <label class="field"><span>The sound</span><select id="bAudio"></select><small class="chk" id="bAudioChk" role="status"></small></label>
+        <label class="field"><span>The letter times</span><select id="bLetters"></select><small class="chk" id="bLettersChk" role="status"></small></label>
+        <label class="field"><span>The speaker (if any)</span><select id="bSpeaker"></select><small>With it the bank is made in two rounds, and is better.</small></label></div></div>
+    <div class="grp"><h2>3 · The new language</h2>
+      <div class="row">
+        <label class="field"><span>A short name for it</span><input type="text" id="bCode" maxlength="12" placeholder="sl" autocomplete="off" spellcheck="false"><small>You will choose the language by this name.</small></label>
+        <label class="field"><span>Hours of speech to read</span><input type="number" id="bHours" min="0.2" step="0.5" value="8"><small>8 are enough.</small></label><span></span></div></div>
+    <div class="foot"><small>The bank is kept on this computer and appears in “Language of the speech”.</small>
+      <div class="end"><span class="why" id="bWhy" role="status"></span><button class="go" id="goBank" disabled>Make the bank</button></div></div>
+  </div>
+  <div id="bankWork" class="panel live" hidden><b>Working…</b><div class="bar"><i></i></div><div class="line" id="bankLine"></div></div>
+  <div id="bankOops" class="oops" hidden><b>That did not work.</b><span></span></div>
+  <div id="bankDone" class="panel done" hidden></div>
+</section>
+</main>
+</div>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+  <h3 id="dTitle"></h3>
+  <div class="bar" id="dBar"><i></i></div>
+  <div class="dline" id="dLine" role="status" aria-live="polite"></div>
+  <div class="derr" id="dErr" hidden></div>
+  <pre id="dLog" hidden tabindex="0" aria-label="What the program has printed"></pre>
+  <div class="dfoot"><span id="dTime"></span><span class="dnote">The work goes on if you hide this window.</span><button class="btn" id="dHide"></button></div>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const NAMES = {sr:"Serbian", hr:"Croatian", bs:"Bosnian", me:"Montenegrin"};
+const DOING = {rec:"Laying the text over the sound", set:"Laying the rows of the dataset", bank:"Making the bank of sounds", cols:"Reading the columns of the dataset"};
+const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  ["rec","set","bank"].forEach(id => $(id).hidden = id !== b.dataset.tab); scrollTo(0, 0);
+});
+
+/* ---------- talking to the program ---------- */
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const j = await r.json().catch(() => ({error:"The program gave no answer that can be read."}));
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+/* whenever something works, a window says what is being done and shows what the program prints */
+const dlg = $("dlg"); let dlgTimer = null;
+function openWork(title, line) {
+  dlg.classList.remove("bad"); $("dTitle").textContent = title; $("dLine").textContent = line || ""; $("dLog").textContent = ""; $("dLog").hidden = true;
+  $("dErr").hidden = true; $("dBar").hidden = false; $("dHide").textContent = "Hide this window";
+  const t0 = Date.now(); clearInterval(dlgTimer);
+  const tick = () => { $("dTime").textContent = mmss((Date.now() - t0) / 1000); };
+  tick(); dlgTimer = setInterval(tick, 1000);
+  if (!dlg.open) dlg.showModal();
+}
+function showWork(line, log) {
+  if (line) $("dLine").textContent = line;
+  if (log && log.length) { const e = $("dLog"), down = e.scrollTop + e.clientHeight >= e.scrollHeight - 8; e.hidden = false; e.textContent = log.join("\n"); if (down) e.scrollTop = e.scrollHeight; }
+}
+function closeWork() { clearInterval(dlgTimer); if (dlg.open) dlg.close(); }
+function failWork(message) {
+  clearInterval(dlgTimer); dlg.classList.add("bad"); $("dBar").hidden = true; $("dLine").textContent = "";
+  $("dErr").hidden = false; $("dErr").textContent = message; $("dHide").textContent = "Close"; if (!dlg.open) dlg.showModal(); $("dHide").focus();
+}
+$("dHide").onclick = () => dlg.close();
+
+async function follow(job, lineEl) {
+  for (;;) {
+    const j = await api("/api/job?id=" + job.id);
+    lineEl.textContent = j.line || ""; showWork(j.line, j.log);
+    if (j.state === "done") return j.result;
+    if (j.state === "error") throw new Error(j.error);
+    await new Promise(r => setTimeout(r, 350));
+  }
+}
+function run(prefix, button, start, done) {
+  return async () => {
+    const work = $(prefix + "Work"), oops = $(prefix + "Oops"), line = $(prefix + "Line");
+    oops.hidden = true; work.hidden = false; button.disabled = true; line.textContent = "";
+    openWork(DOING[prefix], "");
+    try { const result = await follow(await start(line), line); closeWork(); done(result); }
+    catch (e) { oops.hidden = false; oops.querySelector("span").textContent = e.message; failWork(e.message); }
+    finally { work.hidden = true; ready(); setReady(); bankReady(); }
+  };
+}
+
+/* ---------- languages ---------- */
+let languages = [], fitLimit = 65;
+function fillLanguages() {
+  ["lang","sLang"].forEach(id => { const s = $(id), keep = s.value;
+    const label = l => (NAMES[l.code] || l.name) + (l.own ? " — your bank" : l.measured ? "" : " — uses the Serbian bank");
+    s.innerHTML = languages.map(l => `<option value="${esc(l.code)}">${esc(label(l))}</option>`).join(""); if (keep) s.value = keep; });
+  const about = l => !l ? "" : l.measured && l.shared ? "Laid with the Serbian bank of sounds. Measured." : l.measured ? "Has its own bank of sounds. Measured." : l.own ? "A bank you made. Accuracy not measured."
+    : "No bank of its own: it is laid with the Serbian one, because the letters and sounds are the same. Not measured yet.";
+  $("langNote").textContent = about(languages.find(x => x.code === $("lang").value));
+  $("sLangNote").textContent = about(languages.find(x => x.code === $("sLang").value));
+  $("fit").placeholder = fitLimit;
+}
+$("lang").onchange = fillLanguages;
+async function loadLanguages() { const j = await api("/api/languages"); languages = j.languages; fitLimit = j.fit; fillLanguages(); }
+
+/* ---------- the recording: choosing ---------- */
+let file = null, laid = null, jobId = null;
+const drop = $("drop");
+function ready() {
+  const w = !file ? "Choose a recording." : !$("txt").value.trim() ? "Add the text that is spoken in it." : "";
+  $("rWhy").textContent = w; $("goRec").disabled = !!w;
+}
+function take(f) { if (!f) return; file = f; $("fname").textContent = f.name; $("fmeta").textContent = (f.size / 1048576).toFixed(1) + " MB · click to choose another"; drop.classList.add("has"); ready(); }
+drop.onclick = () => $("file").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+$("file").onchange = e => take(e.target.files[0]);
+["dragover","dragenter"].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(n => drop.addEventListener(n, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => take(e.dataTransfer.files[0]));
+function countWords() { const n = ($("txt").value.trim().match(/\S+/g) || []).length; $("count").textContent = n ? n.toLocaleString("en") + " words" : ""; }
+$("txt").oninput = () => { countWords(); ready(); };
+$("txt").addEventListener("dragover", e => e.preventDefault());
+$("txt").addEventListener("drop", async e => { const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault();
+  let s = await f.text(); if (/\.(srt|vtt)$/i.test(f.name)) s = s.replace(/^﻿/, "").split(/\r?\n/).filter(l => l.trim() && !/-->/.test(l) && !/^\d+$/.test(l.trim()) && !/^WEBVTT/.test(l)).join("\n");
+  $("txt").value = s; countWords(); ready(); });
+
+$("goRec").onclick = run("rec", $("goRec"), async line => {
+  $("result").hidden = true; line.textContent = "Handing the recording to the program…"; showWork(line.textContent);
+  const up = await fetch("/api/upload?name=" + encodeURIComponent(file.name), {method:"POST", body:file}).then(r => r.json());
+  const job = await api("/api/recording", {audio:up.id, text:$("txt").value, lang:$("lang").value, slide:$("slide").value, fit:$("fit").value});
+  jobId = job.id; return job;
+}, r => { laid = r; showResult(); });
+$("again").onclick = () => { audio.pause(); $("result").hidden = true; $("setup").hidden = false; scrollTo(0, 0); };
+
+/* ---------- the recording: the result ---------- */
+const audio = $("audio"), HEAD = 0.26;
+let PX = 110, W = [], starts = [], cur = -1, stopAt = null, shown = [-1, -1];
+
+function showResult() {
+  const r = laid, ok = r.match, n = r.words.filter(w => w.start !== null).length;
+  $("sum").classList.toggle("no", !ok); $("pct").textContent = Math.round(r.fit) + "%"; $("pct").style.setProperty("--p", Math.max(0, Math.min(100, r.fit)));
+  $("vHead").textContent = ok ? "The text matches the recording" : "This text is probably not what is said";
+  $("vBody").textContent = `The text explains ${Math.round(r.fit)}% of the start of the recording; the limit is ${r.fit_limit}%.` +
+    (ok ? "" : " It may be from another recording, in another language, or the recording starts with long music. Do not trust the times below.");
+  const fact = (k, v) => `<span>${k} <b>${esc(v)}</b></span>`;
+  $("facts").innerHTML = fact("Words laid", `${n} of ${r.words.length}`) + fact("Length", r.minutes.toFixed(1) + " min") + fact("Voices", r.voices === "several" ? "several" : "one") +
+    fact("Sound not in the text", Math.round(r.no_text) + "%") + fact("Bank", r.bank) + fact("Done in", Math.round(r.seconds) + " s") + (r.whole ? "" : `<span style="color:var(--warn)">The text is longer than the recording.</span>`);
+
+  let html = "", line = null;
+  r.words.forEach((w, i) => {
+    if (w.line !== line) { html += (line === null ? "" : "</p>") + "<p>"; line = w.line; }
+    html += w.start === null ? `<span class="w x">${esc(w.word)}</span> ` : `<span class="w${w.doubt ? " d" + w.doubt : ""}" data-i="${i}">${esc(w.word)}</span> `;
+  });
+  $("words").innerHTML = html + "</p>";
+  W = r.words.map((w, i) => ({...w, i})).filter(w => w.start !== null); starts = W.map(w => w.start);
+  W.forEach((w, k) => { w.el = $("words").querySelector(`[data-i="${w.i}"]`); w.el.onclick = () => jump(k); });
+
+  const weak = W.map((w, k) => ({w, k})).filter(x => x.w.doubt === 2).sort((a, b) => a.w.mark - b.w.mark).slice(0, 40).sort((a, b) => a.k - b.k);
+  $("weak").innerHTML = weak.map(x => `<li><button data-k="${x.k}"><span>${esc(x.w.word)}</span><time>${mmss(x.w.start)}</time></button></li>`).join("") || `<li class="hint">Nothing to show.</li>`;
+  $("weak").querySelectorAll("button").forEach(b => b.onclick = () => jump(+b.dataset.k));
+
+  drawRuler(); cur = -1; audio.src = "/api/audio?id=" + r.audio; setRate(1);
+  $("setup").hidden = true; $("result").hidden = false; scrollTo({top:0});
+}
+function drawRuler() {
+  const dur = laid.minutes * 60; document.documentElement.style.setProperty("--px", PX + "px");
+  $("track").style.width = dur * PX + "px"; $("ticks").style.width = dur * PX + "px";
+  $("track").querySelectorAll(".sec,.blk").forEach(e => e.remove()); shown = [-1, -1];
+  const step = PX >= 90 ? 5 : PX >= 45 ? 10 : 30;
+  for (let s = 0; s <= dur; s += step) { const e = document.createElement("span"); e.className = "sec"; e.style.left = s * PX + "px"; e.textContent = mmss(s); $("track").appendChild(e); }
+}
+function jump(k) { audio.currentTime = W[k].start + 0.001; stopAt = $("one").checked ? W[k].end : null; audio.play(); }
+function at(time) { let lo = 0, hi = W.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (starts[m] <= time) { k = m; lo = m + 1; } else hi = m - 1; } return k; }
+function blocks(time) {
+  const span = $("ruler").clientWidth / PX, a = Math.max(0, at(time - span * HEAD - 2)), b = Math.min(W.length - 1, at(time + span * (1 - HEAD) + 2) + 1);
+  if (a === shown[0] && b === shown[1]) return; shown = [a, b];
+  $("track").querySelectorAll(".blk").forEach(e => e.remove());
+  for (let k = a; k <= b; k++) { const w = W[k], e = document.createElement("div"); e.className = "blk" + (w.doubt === 2 ? " d2" : ""); e.dataset.k = k;
+    e.style.left = w.start * PX + "px"; e.style.width = Math.max(3, (w.end - w.start) * PX - 1) + "px"; e.textContent = w.word; $("track").appendChild(e); }
+}
+function frame() {
+  if (!$("result").hidden && W.length) {
+    const time = audio.currentTime, dur = audio.duration || laid.minutes * 60;
+    if (stopAt !== null && time >= stopAt) { audio.pause(); stopAt = null; }
+    $("time").textContent = mmss(time) + " / " + mmss(dur);
+    $("track").style.transform = `translateX(${$("ruler").clientWidth * HEAD - time * PX}px)`; blocks(time);
+    let k = at(time); if (k >= 0 && time > W[k].end + 0.12) k = -1;
+    if (k !== cur) {
+      if (cur >= 0) W[cur].el.classList.remove("on");
+      if (k >= 0) { W[k].el.classList.add("on");
+        if ($("follow").checked && !audio.paused) { const r = W[k].el.getBoundingClientRect(); if (r.top < 250 || r.bottom > innerHeight - 70) W[k].el.scrollIntoView({block:"center", behavior:"smooth"}); } }
+      cur = k;
+    }
+    $("track").querySelectorAll(".blk").forEach(b => b.classList.toggle("on", +b.dataset.k === k));
+  }
+  requestAnimationFrame(frame);
+}
+$("play").onclick = () => { stopAt = null; audio.paused ? audio.play() : audio.pause(); };
+function icon(playing) { $("icoPlay").toggleAttribute("hidden", playing); $("icoPause").toggleAttribute("hidden", !playing); $("play").setAttribute("aria-label", playing ? "Pause" : "Play"); }
+audio.onplay = () => icon(true); audio.onpause = () => icon(false);
+function setRate(v) { audio.playbackRate = v; document.querySelectorAll("[data-rate]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.rate === v)); }
+document.querySelectorAll("[data-rate]").forEach(b => b.onclick = () => setRate(+b.dataset.rate));
+$("zIn").onclick = () => { PX = Math.min(260, Math.round(PX * 1.4)); drawRuler(); };
+$("zOut").onclick = () => { PX = Math.max(24, Math.round(PX / 1.4)); drawRuler(); };
+let drag = null;
+$("ruler").addEventListener("pointerdown", e => { drag = {x:e.clientX, t:audio.currentTime, moved:false, k:e.target.dataset.k}; $("ruler").setPointerCapture(e.pointerId); });
+$("ruler").addEventListener("pointermove", e => { if (!drag) return; if (Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
+  if (drag.moved) audio.currentTime = Math.max(0, Math.min(audio.duration || 1e9, drag.t - (e.clientX - drag.x) / PX)); });
+$("ruler").addEventListener("pointerup", () => { if (drag && !drag.moved && drag.k !== undefined) jump(+drag.k); drag = null; });
+$("ruler").addEventListener("pointercancel", () => drag = null);
+document.addEventListener("keydown", e => {
+  if ($("result").hidden || $("rec").hidden || dlg.open || /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return;
+  if (e.key === " ") { e.preventDefault(); $("play").click(); }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); jump(Math.max(0, Math.min(W.length - 1, (cur < 0 ? at(audio.currentTime) : cur) + (e.key === "ArrowRight" ? 1 : -1)))); }
+});
+document.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
+  location.href = `/api/save?id=${jobId}&format=${b.dataset.save}&name=${encodeURIComponent(file ? file.name.replace(/\.[^.]+$/, "") : "etalon")}`;
+});
+
+/* ---------- dataset and bank ---------- */
+function columnsInto(files, ids, optional) {
+  const names = [...new Set(files.flatMap(f => f.columns.map(c => c[0])))];
+  ids.forEach(id => { $(id).innerHTML = `<option value="">${optional.includes(id) ? "— none —" : "— choose —"}</option>` + names.map(n => `<option>${esc(n)}</option>`).join(""); });
+  return (id, list) => { const hit = list.find(n => names.includes(n)); if (hit) $(id).value = hit; };
+}
+function cleanSource(v) { return v.trim().replace(/^https?:\/\/huggingface\.co\/datasets\//, "").replace(/\/+$/, ""); }
+async function readColumns(src, ids, optional, guesses, button, note) {
+  const name = cleanSource(src.value); src.value = name; note.className = "note"; note.hidden = false;
+  if (!name) { note.classList.add("bad"); note.textContent = "First write the name of the dataset: owner/name on Hugging Face, or a folder on this disk."; src.focus(); return; }
+  const wait = "Looking into the dataset. From Hugging Face this can take up to half a minute.";
+  button.disabled = true; note.textContent = wait; openWork(DOING.cols, wait);
+  try {
+    const j = await api("/api/columns?source=" + encodeURIComponent(name));
+    const guess = columnsInto(j.files, ids, optional); guesses.forEach(g => guess(...g));
+    note.textContent = "Columns found: " + [...new Set(j.files.flatMap(f => f.columns.map(c => c[0])))].join(", "); closeWork();
+  } catch (e) { note.classList.add("bad"); note.textContent = "The columns could not be read. " + e.message; failWork(note.textContent); }
+  finally { button.disabled = false; }
+}
+/* a wrong column is told at once, under the field itself - before any work is started */
+const good = {set:false, bank:false}, checking = {set:false, bank:false};
+async function check(kind) {
+  const p = kind === "set" ? {src:"sSrc", audio:"sAudio", second:"sText", key:"text", lang:$("sLang").value} : {src:"bSrc", audio:"bAudio", second:"bLetters", key:"letters", lang:""};
+  const src = $(p.src).value.trim(), a = $(p.audio).value, b = $(p.second).value;
+  const show = (id, r) => { const e = $(id + "Chk"); e.className = "chk" + (r ? (r.ok ? " ok" : " bad") : ""); $(id).classList.toggle("bad", !!r && !r.ok); e.textContent = r ? (r.ok ? "✓ " : "✗ ") + r.what : ""; };
+  good[kind] = false; checking[kind] = false; ready2();
+  if (!src || (!a && !b)) { show(p.audio, null); show(p.second, null); return; }
+  if (a && a === b) { const same = {ok:false, what:"the same column cannot be both"}; show(p.audio, same); show(p.second, same); return; }
+  [p.audio, p.second].forEach(id => { if ($(id).value) { $(id + "Chk").className = "chk"; $(id + "Chk").textContent = "Looking at the first row…"; } });
+  const mine = ++check.n; checking[kind] = true; ready2();
+  try {
+    const j = await api(`/api/check?source=${encodeURIComponent(src)}&audio=${encodeURIComponent(a)}&${p.key}=${encodeURIComponent(b)}&lang=${encodeURIComponent(p.lang)}`);
+    if (mine !== check.n) return;
+    show(p.audio, a ? j.audio : null); show(p.second, b ? j[p.key] : null);
+    good[kind] = !!(a && b && j.audio && j.audio.ok && j[p.key] && j[p.key].ok);
+  } catch (e) { if (mine !== check.n) return; show(p.audio, a ? {ok:false, what:e.message} : null); show(p.second, null); }
+  checking[kind] = false; ready2();
+}
+check.n = 0;
+function why(kind, src, a, b, extra) {
+  if (!src) return "First write the dataset and read its columns.";
+  if (!a || !b) return kind === "set" ? "Choose the column with the sound and the one with the text." : "Choose the column with the sound and the one with the letter times.";
+  if (checking[kind]) return "Looking at the first row…"; if (!good[kind]) return "A column is not right: see the red note under it."; return extra || "";
+}
+function setReady() { const w = why("set", $("sSrc").value.trim(), $("sAudio").value, $("sText").value); $("sWhy").textContent = w; $("goSet").disabled = !!w; }
+function bankReady() { const w = why("bank", $("bSrc").value.trim(), $("bAudio").value, $("bLetters").value, $("bCode").value.trim() ? "" : "Give the language a short name."); $("bWhy").textContent = w; $("goBank").disabled = !!w; }
+function ready2() { setReady(); bankReady(); }
+
+const SPEAKERS = ["speaker","speaker_id","client_id","speaker_name"];
+$("sCols").onclick = async () => { await readColumns($("sSrc"), ["sAudio","sText","sSpeaker"], ["sSpeaker"], [["sAudio",["audio"]],["sText",["text","sentence","transcription","transcript","words"]],["sSpeaker",SPEAKERS]], $("sCols"), $("sNote")); check("set"); };
+$("bCols").onclick = async () => { await readColumns($("bSrc"), ["bAudio","bLetters","bSpeaker"], ["bSpeaker"], [["bAudio",["audio"]],["bLetters",["letters"]],["bSpeaker",SPEAKERS]], $("bCols"), $("bNote")); check("bank"); };
+$("sSrc").addEventListener("keydown", e => { if (e.key === "Enter") $("sCols").click(); });
+$("bSrc").addEventListener("keydown", e => { if (e.key === "Enter") $("bCols").click(); });
+["sAudio","sText","sLang"].forEach(id => $(id).addEventListener("change", () => check("set")));
+$("sLang").addEventListener("change", fillLanguages);
+["bAudio","bLetters"].forEach(id => $(id).addEventListener("change", () => check("bank")));
+$("sSrc").addEventListener("input", () => { good.set = false; setReady(); });
+$("bSrc").addEventListener("input", () => { good.bank = false; bankReady(); });
+$("bCode").addEventListener("input", bankReady);
+
+const tile = (v, label) => `<div><b>${esc(v)}</b><span>${label}</span></div>`;
+const where = path => `<div class="where"><span>Written to</span><code>${esc(path)}</code><button class="btn" data-copy="${esc(path)}">Copy the path</button></div>`;
+function wireCopy(box) { box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch (e) { b.textContent = "Select and copy it by hand"; } }); }
+
+let lastSet = null;
+$("goSet").onclick = run("set", $("goSet"), async () => { $("setDone").hidden = true;
+  const job = await api("/api/dataset", {source:$("sSrc").value.trim(), audio_column:$("sAudio").value, text_column:$("sText").value,
+    speaker_column:$("sSpeaker").value, lang:$("sLang").value, limit:$("sLimit").value, out:$("sOut").value.trim(), html:20});
+  lastSet = job.id; return job; },
+  r => { const d = $("setDone"); d.hidden = false;
+    d.innerHTML = `<div class="tiles">${tile(r.laid + " of " + r.rows, "rows laid")}${tile(r.hours.toFixed(2), "hours of speech")}${tile(Math.round(r.seconds) + " s", "the work took")}</div>` +
+      (r.page ? `<a class="btn" target="_blank" rel="noopener" href="/api/page?id=${lastSet}">Hear the first rows</a>` : "") + where(r.out);
+    wireCopy(d); d.scrollIntoView({block:"nearest"}); });
+$("goBank").onclick = run("bank", $("goBank"), () => { $("bankDone").hidden = true; return api("/api/bank", {source:$("bSrc").value.trim(), audio_column:$("bAudio").value,
+  letters_column:$("bLetters").value, speaker_column:$("bSpeaker").value, lang:$("bCode").value.trim(), hours:$("bHours").value}); },
+  r => { const d = $("bankDone"); d.hidden = false;
+    d.innerHTML = `<div class="tiles">${tile(r.lang, "the new language")}</div><p style="margin:0;color:var(--mut)">It is now in “Language of the speech” on the Recording and Dataset pages.</p>` + where(r.file);
+    wireCopy(d); loadLanguages(); });
+
+["sAudio","sText","sSpeaker","bAudio","bLetters","bSpeaker"].forEach(id => { $(id).innerHTML = `<option value="">— read the columns first —</option>`; });
+loadLanguages(); ready(); ready2(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
