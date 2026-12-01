@@ -20,7 +20,6 @@ Command line
     --bank auto|NAME           which bank of sounds
     --minutes N                only the first N minutes
     --lang sr|hr|bs|me|...     the language (also: ETALON_LANG), see "Languages" below
-    --banks                    make the banks of other kinds of speech, once
 
 A whole dataset - every row a sound and its text (Hugging Face, read as a stream; or parquet on disk):
 
@@ -30,7 +29,7 @@ A whole dataset - every row a sound and its text (Hugging Face, read as a stream
 
     The rows are written out with new columns: words, letters, etalon_slide, etalon_fit, etalon_ok.
     --html 20 also writes preview.html: the first 20 rows to HEAR, the word that sounds is lit.
-    --push sends them to a repository that is made PRIVATE. Needs: pip install etalon[hf]
+    --push sends them to a repository that is made PRIVATE. Needs: pip install "cawn-etalon[hf]"
 
 Any sound ffmpeg can read (a plain 16 kHz mono .wav needs no ffmpeg). The text may be Cyrillic or
 Latin; numbers written in digits are read out.
@@ -115,7 +114,7 @@ from ParlaSpeech-RS 4.0 (CLARIN.SI), licence CC BY-SA 4.0. Another language need
 
 from .align import align, align_all, fit_limit, text_fit
 from .audio import read_sound
-from .bank import LETTER_IDS, Bank, Sums, bank, banks, make_bank, make_banks
+from .bank import LETTER_IDS, Bank, Sums, bank, banks, make_bank
 from .config import SLIDES
 from .languages import BUILT_IN as LANGUAGES, language, use_language
 from .errors import EtalonError
@@ -137,7 +136,6 @@ __all__ = [
     "bank",
     "banks",
     "make_bank",
-    "make_banks",
     "Bank",
     "Sums",
     "lay",

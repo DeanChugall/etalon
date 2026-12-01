@@ -7,7 +7,7 @@ import os
 import sys
 
 from .align import align
-from .bank import banks, make_banks
+from .bank import banks
 from .config import BANK_FILE
 from .errors import EtalonError
 from .output import FORMATS, save
@@ -45,14 +45,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--minutes", type=float, default=0, help="only the first so many minutes")
     parser.add_argument("--lang", help=_LANG_HELP)
-    parser.add_argument("--banks", action="store_true", help="make the banks of other kinds of speech, once")
     return parser
 
 
 def _run(arguments: argparse.Namespace) -> int:
-    if arguments.banks:
-        make_banks()
-        return 0
     if not arguments.recording or not arguments.text:
         print(sys.modules[__package__].__doc__)
         known = ", ".join(banks()) if os.path.isfile(BANK_FILE) else "none made yet"

@@ -27,8 +27,6 @@ from .config import (
     MAX_LETTERS,
     MIN_ROWS_PER_ETALON,
     MORE_BANKS_FILE,
-    OTHER_LESSONS_FILE,
-    OTHER_ROWS_FILE,
     PARLIAMENT_LESSONS_FILE,
     PARLIAMENT_ROWS_FILE,
     SILENCE,
@@ -42,11 +40,6 @@ LETTER_IDS: dict[str, int] = {"#": 0}
 
 # A letter with the rows it sounds in: (letter, first row, row after the last).
 TimedLetter = tuple[str, int, int]
-
-# The kinds of speech `make_banks` knows: the tag in the lessons -> the name of the bank.
-OTHER_KINDS = (("yt", "youtube"), ("jv", "juzne-vesti"), ("cv", "common-voice"))
-_MIN_ROWS_FOR_OWN_BANK = 60000  # ten minutes
-_PARLIAMENT_SHARE = 0.25  # how much of the parliament's sums is mixed into another bank
 
 
 class Bank(NamedTuple):
@@ -311,56 +304,8 @@ def bank() -> Bank:
     return made
 
 
-def make_banks() -> dict[str, Bank]:
-    """The banks of other kinds of speech, made once from the lessons on this disk.
-
-    Each is its own speech plus a part of the parliament's sums, so that rare sounds are not
-    missing. Kept in `MORE_BANKS_FILE` together with the numbers of the letters.
-    """
-    for path in (OTHER_ROWS_FILE, OTHER_LESSONS_FILE):
-        if not os.path.isfile(path):
-            raise EtalonError(f"{path} is not there: the other banks are made from it")
-    bank()  # the numbers of the letters must be the parliament's first
-    parliament = _parliament_sums()
-    rows_ = np.load(OTHER_ROWS_FILE, mmap_mode="r")
-    kinds = {tag for tag, _ in OTHER_KINDS}
-    with open(OTHER_LESSONS_FILE, "rb") as handle:
-        lessons = [run for run in pickle.load(handle) if run.get("src") in kinds and run["speed"] == 1.0]
-    made: dict[str, Bank] = {}
-    started = time.time()
-    for tag, name in OTHER_KINDS:
-        own = Sums()
-        runs = [run for run in lessons if run["src"] == tag]
-        for index, run in enumerate(runs):
-            own.add(rows_[run["bank"][0] : run["bank"][1]], timed_letters(run))
-            if index % 100 == 0 or index == len(runs) - 1:
-                print(
-                    f"\r    Etalon: the bank '{name}' | run {index + 1}/{len(runs)}"
-                    f" | {time.time() - started:.0f}s   ",
-                    end="",
-                    flush=True,
-                )
-        print()
-        if own.n_rows < _MIN_ROWS_FOR_OWN_BANK:
-            print(
-                f"      {name}: too little sound for a bank of its own ({own.n_rows / 6000:.0f} minutes)",
-                flush=True,
-            )
-            continue
-        share = min(1.0, _PARLIAMENT_SHARE * own.n_rows / max(1, parliament.n_rows))
-        made[name] = own.plus(parliament.scaled(share)).bank()
-        print(
-            f"      {name}: {own.n_rows / 360000:.1f} hours of its own sound | {made[name].n_etalons} etalons",
-            flush=True,
-        )
-    _save(MORE_BANKS_FILE, {"banks": {name: tuple(b) for name, b in made.items()}})
-    _all_banks.clear()
-    print(f"-> {MORE_BANKS_FILE}", flush=True)
-    return made
-
-
 def banks() -> dict[str, Bank]:
-    """Every bank there is: 'parliament', and those `make_banks` kept."""
+    """Every bank there is: 'parliament', and any others kept beside it in `MORE_BANKS_FILE`."""
     if not _all_banks:
         found = {"parliament": bank()}
         kept = _load(MORE_BANKS_FILE)

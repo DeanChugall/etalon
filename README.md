@@ -15,12 +15,12 @@ The method is described in [Etalon](https://cawnai.com/blog/etalon).
 
 ## Install
 
-From a clone of this repository:
+```
+pip install cawn-etalon              # one recording at a time
+pip install "cawn-etalon[hf]"        # also whole datasets (adds huggingface_hub and pyarrow)
+```
 
-```
-pip install .            # one recording at a time
-pip install ".[hf]"      # also whole datasets (adds huggingface_hub and pyarrow)
-```
+The command and the Python module are both called `etalon`.
 
 Python 3.9 or newer. A plain 16 kHz mono `.wav` is read directly; any other sound needs `ffmpeg`
 on the path.
@@ -176,8 +176,10 @@ black .           # line length 110
 | `dataset.py` | whole datasets, and banks for other languages |
 | `cli.py`, `ui.py`, `ui.html` | the command line and the page in the browser |
 
-## The bank of sounds
+## Licence
 
-`etalon/data/bank_parliament.pkl` is derived from
+The code is under the Apache License 2.0 (see `LICENSE`).
+
+The bank of sounds, `etalon/data/bank_parliament.pkl`, is derived from
 [ParlaSpeech-RS 4.0](http://hdl.handle.net/11356/1885) (CLARIN.SI) and is shared under the same
 licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

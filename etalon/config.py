@@ -36,8 +36,6 @@ MORE_BANKS_FILE = _first_there("banks_more.pkl", os.path.join("slaganje", "etalo
 # Speech with known letter times, needed only to MAKE a bank (not to use one).
 PARLIAMENT_ROWS_FILE = os.path.join(DATA_DIR, "sound_bank10.npy")
 PARLIAMENT_LESSONS_FILE = os.path.join(DATA_DIR, "lessons10.pkl")
-OTHER_ROWS_FILE = os.path.join(DATA_DIR, "sound_bank10x.npy")
-OTHER_LESSONS_FILE = os.path.join(DATA_DIR, "lessons10x.pkl")
 
 # --- the rows of the sound ----------------------------------------------------------------------
 SAMPLE_RATE = 16000

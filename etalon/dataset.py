@@ -12,7 +12,7 @@ columns added:
     etalon_fit     how well the text lies on the sound (the mean fit per row of 10 ms; higher = better)
     etalon_ok      False where the text could not be laid on the sound at all
 
-This part needs `pyarrow`, and `huggingface_hub` for a repository:  pip install etalon[hf]
+This part needs `pyarrow`, and `huggingface_hub` for a repository:  pip install "cawn-etalon[hf]"
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def _need(module: str):
         return __import__(module, fromlist=["_"])
     except ImportError as error:
         raise EtalonError(
-            f"this needs the package '{module.split('.')[0]}':  pip install etalon[hf]"
+            f"this needs the package '{module.split('.')[0]}':  pip install 'cawn-etalon[hf]'"
         ) from error
 
 
