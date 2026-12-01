@@ -124,7 +124,7 @@ from .path import Laid, LaidWord, lay, lay_long
 from .slide import one_voice, slide_mode
 from .text import letters_of, number, read_text, said
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "align",

@@ -1,4 +1,22 @@
-# Etalon
+<p align="center">
+  <img src="assets/etalon_banner.png" alt="Etalon: where every word and every letter of a known text begins and ends in its sound" width="100%">
+</p>
+
+<h4 align="center">
+  <a href="https://cawnai.com/blog/etalon" target="_blank">How it works</a> |
+  <a href="https://huggingface.co/spaces/datatab/etalon-demo" target="_blank">Live demo</a> |
+  <a href="https://pypi.org/project/cawn-etalon/" target="_blank">PyPI</a>
+</h4>
+
+<p align="center">
+  <a href="https://pypi.org/project/cawn-etalon/" target="_blank"><img src="https://img.shields.io/pypi/v/cawn-etalon.svg?style=flat-square&color=d3a64e" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/cawn-etalon/" target="_blank"><img src="https://img.shields.io/badge/python-3.9%2B-3c4552?style=flat-square" alt="Python 3.9 or newer"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/code-Apache%202.0-3c4552?style=flat-square" alt="Code licence: Apache 2.0"></a>
+  <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank"><img src="https://img.shields.io/badge/bank-CC%20BY--SA%204.0-3c4552?style=flat-square" alt="Bank licence: CC BY-SA 4.0"></a>
+  <img src="https://img.shields.io/badge/languages-Serbian%20%7C%20Croatian-69b8a4?style=flat-square" alt="Languages: Serbian, Croatian">
+  <img src="https://img.shields.io/badge/needs-numpy%20only-69b8a4?style=flat-square" alt="Needs numpy only">
+  <a href="https://huggingface.co/spaces/datatab/etalon-demo" target="_blank"><img src="https://img.shields.io/badge/demo-Hugging%20Face-d3a64e?style=flat-square" alt="Demo on Hugging Face"></a>
+</p>
 
 Etalon finds where every word and every letter of a known text begins and ends in a recording of
 it (forced alignment). It uses no neural model and needs no training and no graphics card: the
