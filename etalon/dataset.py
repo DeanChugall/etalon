@@ -9,7 +9,7 @@ columns added:
     words          [{word, start, end}]       the words as written, seconds from the start of the row
     letters        [{letter, start, end}]
     etalon_slide   the slide the row was laid in
-    etalon_fit     how well the text lies on the sound (the mean fit per row of 10 ms; higher = better)
+    etalon_mark    how well the text lies on the sound (the mean fit per row of 10 ms; higher = better)
     etalon_ok      False where the text could not be laid on the sound at all
 
 This part needs `pyarrow`, and `huggingface_hub` for a repository:  pip install "cawn-etalon[hf]"
@@ -50,7 +50,7 @@ The rows of [{source}](https://huggingface.co/datasets/{source}) with the times 
 letters added by [Etalon](https://cawnai.com/blog/etalon) (no model; Serbian).
 
 New columns: `words` [{{word, start, end}}], `letters` [{{letter, start, end}}], `etalon_slide`,
-`etalon_fit`, `etalon_ok`. Times are seconds from the start of the row.
+`etalon_mark`, `etalon_ok`. Times are seconds from the start of the row.
 
 **Licence:** this set is derived from the one above and must carry a licence that set allows.
 It is not set here - set it before the repository is made public.
@@ -127,12 +127,12 @@ def _columns(laid: Laid, written: list[str], slide_index: int) -> dict:
             for letter, a, b in word
         ],
         "etalon_slide": float(SLIDES[slide_index]),
-        "etalon_fit": round(float(laid.fit), 3),
+        "etalon_mark": round(float(laid.fit), 3),
         "etalon_ok": True,
     }
 
 
-_NOT_LAID = {"words": [], "letters": [], "etalon_slide": None, "etalon_fit": None, "etalon_ok": False}
+_NOT_LAID = {"words": [], "letters": [], "etalon_slide": None, "etalon_mark": None, "etalon_ok": False}
 
 
 def _lay_long_row(samples: np.ndarray, text: str) -> dict:
@@ -145,7 +145,7 @@ def _lay_long_row(samples: np.ndarray, text: str) -> dict:
         "words": [{"word": w["word"], "start": w["start"], "end": w["end"]} for w in words],
         "letters": [{"letter": letter, "start": a, "end": b} for w in words for letter, a, b in w["letters"]],
         "etalon_slide": float(result["slide"]),
-        "etalon_fit": round(float(np.mean([w["mark"] for w in words])), 3),
+        "etalon_mark": round(float(np.mean([w["mark"] for w in words])), 3),
         "etalon_ok": True,
     }
 
@@ -575,7 +575,7 @@ def align_dataset(
         for row, sound in zip(new, samples):
             if len(page_rows) < html and row["etalon_ok"]:
                 page_rows.append({**row, "samples": sound})
-        for name in ("words", "letters", "etalon_slide", "etalon_fit", "etalon_ok"):
+        for name in ("words", "letters", "etalon_slide", "etalon_mark", "etalon_ok"):
             if name in table.column_names:
                 table = table.drop([name])
         table = table.append_column(
@@ -604,7 +604,7 @@ def align_dataset(
             "etalon_slide", arrow.array([row["etalon_slide"] for row in new], arrow.float32())
         )
         table = table.append_column(
-            "etalon_fit", arrow.array([row["etalon_fit"] for row in new], arrow.float32())
+            "etalon_mark", arrow.array([row["etalon_mark"] for row in new], arrow.float32())
         )
         table = table.append_column(
             "etalon_ok", arrow.array([row["etalon_ok"] for row in new], arrow.bool_())
@@ -647,7 +647,8 @@ def align_dataset(
     for row in examples:
         shown = "  ".join(f"{w['word']} {w['start']:.2f}-{w['end']:.2f}" for w in row["words"][:7])
         print(
-            f"      e.g. (slide {row['etalon_slide']:.2f}, fit {row['etalon_fit']:.1f}):  {shown}", flush=True
+            f"      e.g. (slide {row['etalon_slide']:.2f}, mark {row['etalon_mark']:.1f}):  {shown}",
+            flush=True,
         )
     if page_rows:
         page = os.path.join(out, "preview.html")

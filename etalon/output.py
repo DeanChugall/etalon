@@ -272,7 +272,7 @@ def rows_page(rows: Sequence[dict], title: str) -> str:
     """A page to HEAR the rows of a dataset: every row with its player and its words.
 
     Each row is a dict with "samples" (int16 at 16 kHz), "words" [{word, start, end}],
-    "etalon_slide" and "etalon_fit". The sound is put inside the page, so the page stands alone.
+    "etalon_slide" and "etalon_mark". The sound is put inside the page, so the page stands alone.
     """
     body = ""
     for n, row in enumerate(rows):
@@ -283,7 +283,7 @@ def rows_page(rows: Sequence[dict], title: str) -> str:
         )
         body += (
             f'<div class="r"><div class="i">row {n + 1} · slide {row["etalon_slide"]:.2f}'
-            f' · fit {row["etalon_fit"]:.1f}</div>'
+            f' · mark {row["etalon_mark"]:.1f}</div>'
             f'<audio controls preload="none" src="{_wav_data_uri(row["samples"])}"></audio><div>{spans}</div></div>\n'
         )
     info = f"{len(rows)} rows · word times laid by Etalon (no model)"

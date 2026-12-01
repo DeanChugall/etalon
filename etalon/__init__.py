@@ -27,7 +27,7 @@ A whole dataset - every row a sound and its text (Hugging Face, read as a stream
     etalon dataset OWNER/NAME --audio_column audio --text_column text
            [--speaker_column speaker] [--split train] [--limit 100] [--html 20] [--out folder] [--push OWNER/NEW]
 
-    The rows are written out with new columns: words, letters, etalon_slide, etalon_fit, etalon_ok.
+    The rows are written out with new columns: words, letters, etalon_slide, etalon_mark, etalon_ok.
     --html 20 also writes preview.html: the first 20 rows to HEAR, the word that sounds is lit.
     --push sends them to a repository that is made PRIVATE. Needs: pip install "cawn-etalon[hf]"
 

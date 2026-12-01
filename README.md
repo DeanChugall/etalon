@@ -76,7 +76,7 @@ etalon dataset OWNER/NAME --audio_column audio --text_column text --speaker_colu
 ```
 
 The rows are written out as parquet with new columns: `words`, `letters`, `etalon_slide`,
-`etalon_fit`, `etalon_ok`. `--html 20` adds a page to hear the first 20 rows. `--push` sends the
+`etalon_mark`, `etalon_ok`. `--html 20` adds a page to hear the first 20 rows. `--push` sends the
 result to a new repository, which is made private; its licence is yours to set.
 
 ## Languages
