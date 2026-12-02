@@ -86,7 +86,7 @@ def check_bank(bank: Bank, kept_aside: Sequence[tuple[np.ndarray, Sequence[Timed
 def check_in_words(check: dict | None) -> str:
     """One line a person can read."""
     if not check:
-        return "not checked (made by an older version)"
+        return "not checked when it was made"
     if check.get("verdict") == "too few rows":
         return f"not checked: only {check.get('laid', 0)} rows could be kept aside and laid"
     line = (

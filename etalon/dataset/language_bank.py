@@ -1,10 +1,14 @@
 """Make a bank of sounds from a dataset that has the times of its letters.
 
-    etalon bank OWNER/NAME --lang sl --audio_column audio --letters_column letters [--speaker_column speaker]
-        the bank of a NEW language: it is called by the code of the language (sl)
+    etalon bank OWNER/NAME --lang sl --name sl-v1 --audio_column audio --letters_column letters [--speaker_column speaker]
+        the FIRST bank of a new language, under a name of its own (without --name it is called sl)
 
+    etalon bank OWNER/NAME --lang sl --name sl-v2 --audio_column audio --letters_column letters
     etalon bank OWNER/NAME --lang sr --name youtube-v1 --audio_column audio --letters_column letters
-        ONE MORE bank for a language that has a bank (here: beside the parliament's), under a name of its own
+        ONE MORE bank for a language that has a bank (beside sl-v1; beside the parliament's)
+
+Which of the two it is, is not said: a language that has no bank on this disk gets its first, a
+language that has one gets one more.
 
 What can go wrong is looked for BEFORE the long work, and said plainly:
   - the code is one that comes with Etalon (sr, hr, bs, me), or is no code at all;
@@ -32,9 +36,11 @@ from ..soundbank import (
     banks_of,
     check_name,
     family,
+    list_banks,
     fit_of_known_times,
     save_bank,
 )
+from ..soundbank.files import SERBIAN
 from ..text.words import letters_of_any_language
 from .bank_check import check_bank, check_in_words
 from .files import _groups, _parquet_files, _sound_of
@@ -130,15 +136,30 @@ def _speech_with_letters(
 def names_of_a_new_bank(lang: str, name: str | None = None) -> tuple[str, str]:
     """(the name of the bank, the language it is kept under) for what was asked - or an error.
 
-    Without a name the bank is the language's own and is called by its code, which must be a new
-    one. With a name it is one more bank for a language, which may be one that comes with Etalon.
+    Without a name the bank is called by the code of its language, which must then be a new one
+    (not sr, hr, bs, me). With a name it is a bank of that language under a name of its own: the
+    language's first bank if it has none on this disk, one more if it has.
     """
     language = family(lang)
+    if not language:
+        raise EtalonError("say which language the bank is for:  --lang sl")
     if not name or str(name).strip().lower() == language:
         return check_name(lang), check_name(lang)  # says why not, for sr, hr, bs, me
-    if not language:
-        raise EtalonError("say which language the bank is for:  --lang sr")
-    return check_name(name), language
+    name = check_name(name)
+    if language != SERBIAN:
+        check_name(language)  # the code of a language follows the rule of a name
+    for entry in list_banks():
+        if entry.language == name:
+            raise EtalonError(
+                f"'{name}' is the code of a language that has a bank here ('{entry.name}'), so a bank of "
+                f"'{language}' cannot be called that; choose another name, e.g. {language}-v1"
+            )
+        if entry.name == language and entry.language != language:
+            raise EtalonError(
+                f"'{language}' is the name of a bank of '{entry.language}' on this disk, so it cannot be the code "
+                "of a language as well; choose another code"
+            )
+    return name, language
 
 
 def make_language_bank(
@@ -160,18 +181,21 @@ def make_language_bank(
     Etalon lays that language itself. `hours` of speech are read (8 are enough: 8 and 32 hours gave
     the same bank for Serbian).
 
-    WITHOUT `name` the bank is the first one of a new language and is called by `lang`, which may
-    not be a code that comes with Etalon (sr, hr, bs, me). It is made in two rounds, as the
-    Serbian one was:
+    The bank is called `name`; without one it is called by `lang`, which then may not be a code
+    that comes with Etalon (sr, hr, bs, me). A bank that will be made again one day is better
+    named with its number from the start: sl-v1, then sl-v2.
+
+    THE FIRST BANK OF A LANGUAGE (no other bank of `lang` is on this disk) is made in two rounds,
+    as the Serbian one was:
       1. a first bank with every speaker in the plain slide 1.00;
       2. with `speaker_column`: that bank finds the slide of every speaker (the one in which his
          rows fit their letters best), and the bank is made again with everybody slid to the
          standard voice. Without a speaker column only round 1 is done, and the bank is blunter.
 
-    WITH `name` it is ONE MORE bank for a language that has a bank already - `lang` may then be
-    sr (hr, bs, me are the same family). It is made in one round: the first bank of the language
-    finds the slide of every speaker (or, with no speaker column, of every row). It numbers the
-    letters as the banks of that language on this disk do, so that it can be used beside them.
+    ONE MORE BANK (the language has a bank already - always so for sr, hr, bs, me, which are one
+    family) is made in one round: the first bank of the language finds the slide of every speaker
+    (or, with no speaker column, of every row). It numbers the letters as the banks of that
+    language on this disk do, so that it can be used beside them.
 
     If a bank of that name is there already, nothing is read and an error says so - unless
     `overwrite`: then the old bank is kept as a .bak file beside the new one. A bank that changes
@@ -184,7 +208,6 @@ def make_language_bank(
     Returns the file the bank was written to (NAME.etalon).
     """
     name, language = names_of_a_new_bank(lang, name)
-    one_more = name != language
     there = bank_file(name)
     if there and not overwrite:
         raise EtalonError(
@@ -198,17 +221,17 @@ def make_language_bank(
     plain_slide = SLIDES.index(1.0)
     guide: Bank | None = None
     beside = ""
+    others = [
+        entry.name
+        for entry in list_banks()
+        if entry.language == language and entry.usable and entry.name != name
+    ]
+    one_more = bool(others) or language == SERBIAN
     if one_more:
-        try:
-            known = banks_of(
-                language
-            )  # and its letters become the letters in use: the new bank numbers them the same
-        except EtalonError:
-            raise EtalonError(
-                f"'{language}' has no bank yet, so there is nothing to make '{name}' beside. Make its own bank "
-                f"first:  etalon bank ... --lang {language}   (without --name)"
-            ) from None
-        beside, guide = next(iter(known.items()))
+        known = banks_of(
+            language
+        )  # and its letters become the letters in use: the new bank numbers them the same
+        beside, guide = next((other, made) for other, made in known.items() if other != name)
     files, opener = _parquet_files(source, split)
     if not one_more:
         LETTER_IDS.clear()
@@ -344,7 +367,7 @@ def make_language_bank(
     what = (
         f"the bank '{name}', one more for {language} beside '{beside}'"
         if one_more
-        else f"the bank of '{name}'"
+        else f"the bank '{name}', the first of the language {language}"
     )
     print(
         f"   {what}: {seconds / 3600:.1f} hours, {made.n_etalons} etalons | its letters: {alphabet}"
@@ -363,7 +386,7 @@ def make_language_bank(
             f"not trust it; to take it away:  etalon banks remove {name}",
             flush=True,
         )
-    use = f"--lang {language} --bank {name}" if one_more else f"--lang {name}"
+    use = f"--lang {language} --bank {name}" if one_more else f"--lang {language}"
     print(
         f"-> {path}\n   now:  etalon recording.wav text.txt {use}      (every bank there is:  etalon banks)",
         flush=True,

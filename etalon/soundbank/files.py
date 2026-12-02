@@ -4,11 +4,15 @@ A bank is a file NAME.etalon (see format.py). Three kinds are told apart:
 
   built in   the parliament's bank, which comes with the package. Serbian, Croatian, Bosnian and
              Montenegrin are laid with it. It can be neither replaced nor removed.
-  language   the bank a user made for another language; its name is the code of the language
-             (sl.etalon is the bank of --lang sl).
+  language   the FIRST bank of another language: the one of its banks that was made earliest.
+             It may be called by the code of the language (sl.etalon) or by any name (sl-v1.etalon);
+             the language it is for is written in its card. A language is there as soon as one
+             bank has it in its card, and is asked for with --lang sl.
   more       one more bank for a language that has a bank already - for Serbian beside the
-             parliament's (youtube-v1.etalon), or beside a user's own. For a recording every bank
-             of its language is tried and the best fit is taken, or one is asked for by name.
+             parliament's (youtube-v1.etalon), or beside a user's own (sl-v2.etalon beside
+             sl-v1.etalon). For a recording every bank of its language is tried and the best fit
+             is taken, or one is asked for by name. When the first bank of a language is removed,
+             the earliest of the others is its first bank from then on.
 
 The banks a user makes lie in `USER_DIR` (~/.etalon, or ETALON_DATA), one file each, so that one
 can be removed, sent or fetched without touching another.
@@ -221,9 +225,8 @@ def _records() -> list[_Record]:
             except EtalonError:
                 continue  # not a bank file, whatever its name says
             language = family(card.get("language") or name)
-            kind = "language" if name == language and language != SERBIAN else "more"
             seen.add(name)
-            found.append(_Record(name, kind, language, path, "etalon", card.get("made") or _written(path), card.get("letters", {}), card, int(card.get("etalons", 0))))  # fmt: skip
+            found.append(_Record(name, "more", language, path, "etalon", card.get("made") or _written(path), card.get("letters", {}), card, int(card.get("etalons", 0))))  # fmt: skip
     for folder in _folders():  # a language's own bank, as Etalon up to 0.1.3 wrote it
         for path in sorted(glob.glob(os.path.join(folder, "bank_*.pkl"))):
             code = os.path.basename(path)[len("bank_") : -len(".pkl")]
@@ -232,8 +235,24 @@ def _records() -> list[_Record]:
             kept = read_old_pickle(path)
             if kept and "bank" in kept:
                 seen.add(code)
-                found.append(_Record(code, "language", code, path, "pickle", _written(path), kept.get("lid", {}), dict(kept.get("info") or {}), int(kept["bank"][4])))  # fmt: skip
-    return found
+                found.append(_Record(code, "more", code, path, "pickle", _written(path), kept.get("lid", {}), dict(kept.get("info") or {}), int(kept["bank"][4])))  # fmt: skip
+    firsts = {id(_first_of(found, language)) for language in {record.language for record in found}}
+    return [
+        record._replace(kind="language") if id(record) in firsts and record.kind != "built in" else record
+        for record in found
+    ]
+
+
+def _first_of(records: list[_Record], language: str) -> _Record | None:
+    """The first bank of a language among these: the one that comes with Etalon, else the one made
+    earliest (of two made in the same minute, the one called by the code of the language). The
+    banks made after it were made beside it, so they number its letters as it does. For Serbian
+    and its kin nothing but the parliament's bank is the first."""
+    mine = [record for record in records if record.language == language]
+    built_in = [record for record in mine if record.kind == "built in"]
+    if built_in or language == SERBIAN or not mine:
+        return built_in[0] if built_in else None
+    return min(mine, key=lambda record: (record.made, record.name != language, record.name))
 
 
 def _in_use(records: list[_Record]) -> dict[str, str]:
@@ -245,7 +264,7 @@ def _in_use(records: list[_Record]) -> dict[str, str]:
         first = [record for record in mine if record.kind in ("built in", "language")]
         if not first:
             for record in mine:
-                verdict[record.name] = f"the bank '{language}' it was made beside is not on this disk"
+                verdict[record.name] = f"the bank '{PARLIAMENT}' it was made beside is not on this disk"
             continue
         ids = dict(first[0].letters)
         verdict[first[0].name] = ""

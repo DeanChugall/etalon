@@ -189,7 +189,7 @@ from .soundbank import (
 )
 from .text import BUILT_IN as LANGUAGES, language, letters_of, number, read_text, said, use_language
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
 __all__ = [
     "align",

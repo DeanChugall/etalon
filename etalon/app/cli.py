@@ -122,13 +122,13 @@ def _bank_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--lang",
         required=True,
-        help="the language of the speech. A NEW language: the code it will be called by, e.g. sl. With --name: the "
-        "language the new bank is one more for, e.g. sr",
+        help="the language of the speech: sr (hr, bs, me), or a short code of your own for another language, "
+        "e.g. sl. A language that has no bank yet gets its first; one that has a bank gets one more",
     )
     parser.add_argument(
         "--name",
-        help="make ONE MORE bank for --lang, under this name (e.g. youtube-v1), beside the bank the language has. "
-        "A bank that changes gets a new name: youtube-v2",
+        help="the name of the bank, e.g. sl-v1 or youtube-v1 (needed for sr, hr, bs, me; without it the bank "
+        "of another language is called by its code). A bank that changes gets a new name: sl-v2",
     )
     parser.add_argument("--audio_column", help="the column with the sound")
     parser.add_argument("--letters_column", help="the column with [{letter, start, end}] of every row")

@@ -340,8 +340,8 @@ dialog.bad .dnote{visibility:hidden}
         <label class="field"><span>The speaker (if any)</span><select id="bSpeaker"></select><small>With it every speaker is moved to the standard voice as a whole, and the bank is better.</small></label></div></div>
     <div class="grp"><h2>3 · The language, and the name of the bank</h2>
       <div class="row">
-        <label class="field"><span>Language</span><input type="text" id="bCode" maxlength="32" placeholder="sl" autocomplete="off" spellcheck="false"><small id="bCodeNote">A new language: a short code of your own, e.g. sl.</small></label>
-        <label class="field"><span>Name of the bank <i>(only for one more bank)</i></span><input type="text" id="bName" maxlength="32" placeholder="youtube-v1" autocomplete="off" spellcheck="false"><small id="bNameNote">Leave empty for a new language. Fill it to make one more bank for a language that has one, e.g. language sr, name youtube-v1.</small><span class="switchline" id="bOverBox" hidden><input type="checkbox" id="bOver" aria-label="Replace the bank that is there"> Replace it (the old bank is kept as a .bak file)</span></label>
+        <label class="field"><span>Language</span><input type="text" id="bCode" maxlength="32" placeholder="sl" autocomplete="off" spellcheck="false"><small id="bCodeNote">sr, or a short code of your own for another language, e.g. sl.</small></label>
+        <label class="field"><span>Name of the bank</span><input type="text" id="bName" maxlength="32" placeholder="sl-v1" autocomplete="off" spellcheck="false"><small id="bNameNote">With its number, e.g. sl-v1, then sl-v2 for a better one. A language with no bank gets its first, one that has a bank gets one more. Needed for sr (youtube-v1); empty for another language, the bank is called by its code.</small><span class="switchline" id="bOverBox" hidden><input type="checkbox" id="bOver" aria-label="Replace the bank that is there"> Replace it (the old bank is kept as a .bak file)</span></label>
         <label class="field"><span>Licence of the speech <i>(optional)</i></span><input type="text" id="bLicence" maxlength="80" placeholder="CC BY 4.0" autocomplete="off" spellcheck="false"><small>Written into the card of the bank.</small></label>
         <label class="field"><span>Hours of speech to read</span><input type="number" id="bHours" min="0.2" step="0.5" value="8"><small>8 are enough.</small></label><span></span></div></div>
     <div class="foot"><small>The bank is kept on this computer as NAME.etalon: numbers and a card, no code.</small>
@@ -603,7 +603,6 @@ function codeProblem() {
   else if (!oneMore && FAMILY.includes(code)) out.lang = code + " comes with Etalon. For one more bank for it, give the bank a name of its own in the next field (youtube-v1).";
   else if (!oneMore && code === "parliament") out.lang = "That is the name of the bank that comes with Etalon. Choose another.";
   else if (!NAME.test(code)) out.lang = "A short code: a letter first, then letters, digits, - or _.";
-  else if (oneMore && !FAMILY.includes(code) && !banks.some(b => b.kind === "language" && b.name === code)) out.lang = "The language " + code + " has no bank yet. Make its own first: leave the name of the bank empty.";
   if (oneMore) {
     if (BUILT.includes(name) || name === "auto") out.name = "That name means something to Etalon already. Choose another.";
     else if (!NAME.test(name)) out.name = "A short name: a letter first, then letters, digits, - or _.";
@@ -638,8 +637,8 @@ function why(kind, src, a, b, extra) {
 }
 function setReady() { const w = why("set", $("sSrc").value.trim(), $("sAudio").value, $("sText").value); $("sWhy").textContent = w; $("goSet").disabled = !!w; }
 function bankReady() { const c = codeProblem(), typed = $("bCode").value.trim(), w = why("bank", $("bSrc").value.trim(), $("bAudio").value, $("bLetters").value, c.lang || c.name);
-  $("bCodeNote").textContent = typed && c.lang ? c.lang : "A new language: a short code of your own, e.g. sl."; $("bCodeNote").classList.toggle("bad", !!(typed && c.lang));
-  $("bNameNote").textContent = c.name || "Leave empty for a new language. Fill it to make one more bank for a language that has one, e.g. language sr, name youtube-v1."; $("bNameNote").classList.toggle("bad", !!c.name);
+  $("bCodeNote").textContent = typed && c.lang ? c.lang : "sr, or a short code of your own for another language, e.g. sl."; $("bCodeNote").classList.toggle("bad", !!(typed && c.lang));
+  $("bNameNote").textContent = c.name || "With its number, e.g. sl-v1, then sl-v2 for a better one. A language with no bank gets its first, one that has a bank gets one more. Needed for sr (youtube-v1); empty for another language, the bank is called by its code."; $("bNameNote").classList.toggle("bad", !!c.name);
   $("bWhy").textContent = w; $("goBank").disabled = !!w; }
 function ready2() { setReady(); bankReady(); }
 
@@ -672,7 +671,7 @@ $("goBank").onclick = run("bank", $("goBank"), () => { $("bankDone").hidden = tr
   letters_column:$("bLetters").value, speaker_column:$("bSpeaker").value, lang:$("bCode").value.trim().toLowerCase(), name:$("bName").value.trim().toLowerCase(), licence:$("bLicence").value.trim(), hours:$("bHours").value, overwrite:$("bOver").checked}); },
   r => { const d = $("bankDone"); d.hidden = false;
     d.innerHTML = (r.one_more ? `<div class="tiles">${tile(r.name, "the new bank")}${tile(r.lang, "its language")}</div><p style="margin:0;color:var(--mut)">From now on it is tried beside the other banks of ${esc(r.lang)}, and the one that fits a recording best is used. To ask for it by name: <code>--bank ${esc(r.name)}</code></p>`
-      : `<div class="tiles">${tile(r.lang, "the new language")}</div><p style="margin:0;color:var(--mut)">It is now in “Language of the speech” on the Recording and Dataset pages.</p>`) +
+      : `<div class="tiles">${tile(r.lang, "the new language")}${r.name !== r.lang ? tile(r.name, "its first bank") : ""}</div><p style="margin:0;color:var(--mut)">It is now in “Language of the speech” on the Recording and Dataset pages.</p>`) +
       (r.check ? `<p class="${r.poor ? "poor" : ""}" style="margin:8px 0 0">Check: ${esc(r.check)}${r.poor ? ". This bank does not find the letters where its own dataset says they are: something is wrong with what it was made from. Do not trust it; you can remove it below." : ""}</p>` : "") + where(r.file);
     wireCopy(d); loadLanguages(); loadBanks(); });
 

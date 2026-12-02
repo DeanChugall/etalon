@@ -188,24 +188,36 @@ From a dataset that has, for every row, its sound and a list of `{letter, start,
 from the start of the row) - the output of another aligner. Hugging Face (read as a stream) or a
 folder of parquet files; this needs `pip install "cawn-etalon[hf]"`.
 
-**The bank of a new language** is called by the code of the language:
+`--lang` says which language the bank is for, `--name` what the bank is called. Whether it is
+the language's first bank or one more is not said: Etalon looks at what is on the computer.
+
+**The first bank of a new language.** The language gets a short code of your own (`sl`), the
+bank a name with its number in it:
 
 ```
-etalon bank OWNER/NAME --lang sl --audio_column audio --letters_column letters --speaker_column speaker
+etalon bank OWNER/NAME --lang sl --name sl-v1 --audio_column audio --letters_column letters --speaker_column speaker
 etalon recording.wav text.txt --lang sl
 ```
 
-With `--speaker_column` it is made in two rounds, every speaker moved to a standard voice first,
-as the parliament's was; without it in one round, and it is blunter.
+From then on `sl` is a language Etalon lays. With `--speaker_column` the bank is made in two
+rounds, every speaker moved to a standard voice first, as the parliament's was; without it in one
+round, and it is blunter. Without `--name` the bank is called by the code of the language (`sl`),
+as up to 0.1.4; that still works, but a name with a number leaves room for the next one.
 
-**One more bank for a language that has one** gets a name of its own:
+**One more bank for a language that has one** - a better one for your language, or one beside the
+parliament's for Serbian (for `sr`, `hr`, `bs`, `me` a name is always needed):
 
 ```
+etalon bank OWNER/NAME --lang sl --name sl-v2 --audio_column audio --letters_column letters
 etalon bank OWNER/NAME --lang sr --name youtube-v1 --audio_column audio --letters_column letters --licence "CC BY 4.0"
-etalon recording.wav text.txt --bank youtube-v1
+etalon recording.wav text.txt --lang sl --bank sl-v2
 ```
 
-It is made in one round: the first bank of the language finds the voice of every speaker (or,
+The old bank can stay beside the new one, or go: `etalon banks remove sl-v1`. The language stays
+as long as one bank of it is on the computer; the earliest made of them is its first bank (the
+others were made beside it and number the letters as it does).
+
+A further bank is made in one round: the first bank of the language finds the voice of every speaker (or,
 with no `--speaker_column`, of every row). Without `--bank`, Etalon tries every bank of the
 language on the first minute and a half of a recording and lays with the one that fits best - so
 a bank you add takes part from then on, also for recordings you laid before. Ask for a bank by
@@ -230,7 +242,8 @@ A name means one bank, for good. When you make a better bank - more speech, othe
 it a new name, `youtube-v2`, and keep `youtube-v1`: then the two can be compared on the same
 recordings, a result can say which bank gave it (`result["bank"]`, and the line "taken: the bank
 ..."), and going back is one word. `--overwrite` exists, but a version that is written over can
-no longer be told from the one before.
+no longer be told from the one before. The same goes for a language of your own: `sl-v1`, then
+`sl-v2`; both are banks of `--lang sl`.
 
 The banks of one language are used together, so they must number their letters the same way. A
 bank made on this computer does: it takes the numbers of the banks that are there and gives new

@@ -12,9 +12,13 @@ def what_it_is(entry: BankInfo) -> str:
     if entry.kind == "built in":
         return f"comes with Etalon · lays {entry.languages}"
     if entry.kind == "more":
-        first = PARLIAMENT if entry.language == "sr" else entry.language
-        return f"one more bank for {entry.languages}, beside '{first}' · --lang {entry.language} --bank {entry.name}"
-    return f"the bank of a language you added · --lang {entry.name}"
+        beside = entry.info.get("beside") or (PARLIAMENT if entry.language == "sr" else "")
+        return (
+            f"one more bank for {entry.languages}"
+            + (f", made beside '{beside}'" if beside else "")
+            + f" · --lang {entry.language} --bank {entry.name}"
+        )
+    return f"the first bank of a language you added · --lang {entry.language}"
 
 
 def facts(entry: BankInfo) -> str:

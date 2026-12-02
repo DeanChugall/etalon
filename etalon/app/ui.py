@@ -136,7 +136,7 @@ def _languages() -> list[dict]:
     ]
     for entry in list_banks():
         if entry.kind == "language":
-            known.append({"code": entry.name, "name": entry.name, "measured": False, "own": True})
+            known.append({"code": entry.language, "name": entry.language, "measured": False, "own": True})
     return known
 
 
@@ -233,7 +233,7 @@ def _make_bank(body: dict) -> _Job:
             "file": path,
             "lang": language,
             "name": name,
-            "one_more": name != language,
+            "one_more": made.get("kind") == "more",
             "check": made.get("check", ""),
             "poor": made.get("poor", False),
         }

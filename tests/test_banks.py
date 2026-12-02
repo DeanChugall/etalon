@@ -99,9 +99,65 @@ def test_a_bank_under_a_built_in_code_is_refused_before_anything_is_read(own_fol
         make_language_bank("no/such-dataset-anywhere", "sr", "audio", "letters")
 
 
-def test_one_more_bank_for_a_language_with_no_bank_is_refused_before_anything_is_read(own_folder):
-    with pytest.raises(EtalonError, match="has no bank yet"):
-        make_language_bank(str(own_folder), "sl", "audio", "letters", name="sl-radio")
+def test_the_first_bank_of_a_language_may_have_a_name_of_its_own(own_folder):
+    assert names_of_a_new_bank("sl", "sl-v1") == ("sl-v1", "sl")
+    assert names_of_a_new_bank("SL", " SL-v1 ") == ("sl-v1", "sl")
+    assert names_of_a_new_bank("sl") == ("sl", "sl") == names_of_a_new_bank("sl", "sl")
+    assert names_of_a_new_bank("hr", "youtube-v1") == ("youtube-v1", "sr")
+    with pytest.raises(EtalonError, match="which language"):
+        names_of_a_new_bank("", "sl-v1")
+    with pytest.raises(EtalonError, match="cannot be the name"):
+        names_of_a_new_bank("no such code", "sl-v1")
+    LETTER_IDS.clear()
+    LETTER_IDS["#"] = 0
+    save_bank("sl-v1", a_bank(0), "sl")
+    with pytest.raises(EtalonError, match="code of a language that has a bank"):
+        names_of_a_new_bank("pl", "sl")
+    with pytest.raises(EtalonError, match="name of a bank of 'sl'"):
+        names_of_a_new_bank("sl-v1", "x-v1")
+
+
+def test_a_language_is_there_as_soon_as_one_bank_names_it_whatever_the_bank_is_called(own_folder):
+    LETTER_IDS.clear()
+    LETTER_IDS["#"] = 0
+    save_bank("sl-v1", a_bank(0), "sl", {"hours": 1.0})
+    first = {entry.name: entry for entry in list_banks()}["sl-v1"]
+    assert first.kind == "language" and first.language == "sl" and first.usable
+    assert list(banks_of("sl")) == ["sl-v1"] and list(use_language("sl")) == ["sl-v1"]
+    files.forget()
+    banks_of("sl")
+    save_bank("sl-v2", a_bank(1, "abcd"), "sl", {"beside": "sl-v1"})
+    found = {entry.name: entry for entry in list_banks()}
+    assert (found["sl-v1"].kind, found["sl-v2"].kind) == ("language", "more") and found["sl-v2"].usable
+    assert list(banks_of("sl")) == ["sl-v1", "sl-v2"]
+
+
+def test_when_the_first_bank_of_a_language_is_removed_the_next_one_is_its_first(own_folder):
+    LETTER_IDS.clear()
+    LETTER_IDS["#"] = 0
+    save_bank("sl-v1", a_bank(0), "sl")
+    banks_of("sl")
+    save_bank("sl-v2", a_bank(1, "abcd"), "sl")
+    remove_bank("sl-v1")
+    left = {entry.name: entry for entry in list_banks()}
+    assert list(left) == [name for name in left if name != "sl-v1"] and left["sl-v2"].kind == "language"
+    assert left["sl-v2"].usable and list(banks_of("sl")) == ["sl-v2"]
+    remove_bank("sl-v2")
+    with pytest.raises(EtalonError, match="no bank for the language"):
+        banks_of("sl")
+
+
+def test_the_first_bank_is_the_one_made_earliest_not_the_one_called_by_the_code(own_folder, monkeypatch):
+    LETTER_IDS.clear()
+    LETTER_IDS["#"] = 0
+    monkeypatch.setattr(files.time, "strftime", lambda *a: "2026-01-01 10:00")
+    save_bank("sl-v1", a_bank(0), "sl")
+    banks_of("sl")
+    monkeypatch.setattr(files.time, "strftime", lambda *a: "2026-02-01 10:00")
+    save_bank("sl", a_bank(1, "abcd"), "sl")
+    found = {entry.name: entry for entry in list_banks()}
+    assert found["sl-v1"].kind == "language" and found["sl"].kind == "more" and found["sl"].usable
+    assert list(banks_of("sl")) == ["sl-v1", "sl"]
 
 
 def test_a_bank_is_never_replaced_unasked_and_the_old_one_is_kept(own_folder):
@@ -188,15 +244,13 @@ def test_a_bank_that_numbers_the_letters_otherwise_is_listed_but_not_used(own_fo
     assert list(banks_of("sl")) == ["sl"]
 
 
-def test_one_more_bank_whose_first_bank_is_gone_is_listed_but_not_used(own_folder):
+def test_one_more_bank_whose_first_bank_is_gone_becomes_the_first(own_folder):
     a_new_language("sl", 0)
     banks_of("sl")
     save_bank("sl-radio", a_bank(1), "sl")
     remove_bank("sl")
     left = {entry.name: entry for entry in list_banks()}["sl-radio"]
-    assert not left.usable and "not on this disk" in left.problem
-    with pytest.raises(EtalonError, match="no bank for the language"):
-        banks_of("sl")
+    assert left.usable and left.kind == "language" and list(banks_of("sl")) == ["sl-radio"]
 
 
 def test_one_more_bank_for_serbian_lies_beside_the_parliaments(own_folder):
