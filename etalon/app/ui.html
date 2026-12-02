@@ -177,22 +177,52 @@ kbd{font:11.5px var(--mono);border:1px solid var(--line-2);border-bottom-width:2
 .field small.chk.ok{color:var(--ok)}.field small.chk.bad{color:var(--bad);font-weight:600}
 .foot{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 h2.sub{font-size:17px;margin:34px 0 12px;color:var(--ink)}
-.banks{padding:4px 18px}
-.bankrow{padding:16px 0;border-top:1px solid var(--line);position:relative}
-.bankrow:first-child{border-top:0}
-.bankrow .bk{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding-right:230px}
-.bankrow .bk b{font-size:16px;color:var(--ink)}
-.bankrow .kind{color:var(--mut);font-size:13.5px}
-.bankrow p{margin:5px 0 0;color:var(--mut);font-size:13.5px;max-width:92ch}
-.bankrow p.poor,p.poor{color:var(--bad)}
-.bankrow code{display:block;margin-top:6px;font-size:12.5px;color:var(--faint);word-break:break-all}
-.bankrow p code{display:inline}
-.bankrow .rm{position:absolute;right:0;top:12px}
-.bankrow .rm.sure{border-color:var(--bad);color:var(--bad)}
 .field small.bad{color:var(--bad)}
 .switchline{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13.5px;color:var(--warn)}
-.banks .none{color:var(--mut);padding:14px 0;margin:0}
-@media (max-width:760px){.bankrow .bk{padding-right:0}.bankrow .rm{position:static;margin-top:10px}}
+.banks .none{color:var(--mut);padding:18px 20px;margin:12px 0 0;border:1px dashed var(--line-2);border-radius:var(--r)}
+.bankcard{padding:20px 22px;margin-top:12px}
+.bhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bhead h3{font:650 19px/1.25 var(--mono);margin:0 4px 0 0;color:var(--ink);word-break:break-all}
+.tag{font-size:12.5px;line-height:1.5;border:1px solid var(--line-2);border-radius:999px;padding:1px 10px;color:var(--mut);white-space:nowrap}
+.tag.own{border-color:var(--brass-dim);color:var(--brass)}
+.codes{display:flex;gap:5px;flex-wrap:wrap}
+.codes i{font:normal 12.5px/1.5 var(--mono);background:var(--well);border:1px solid var(--line);border-radius:6px;padding:0 7px;color:var(--mut)}
+.bhead .rm{margin-left:auto;min-height:34px;padding:6px 12px;font-size:13.5px}
+.bhead .rm.sure{border-color:var(--bad);color:var(--bad)}
+.bwarn{margin:12px 0 0;color:var(--bad);font-size:14px}
+.bfig{display:flex;gap:10px 36px;flex-wrap:wrap;margin:18px 0 2px}
+.bfig div b{display:block;font:650 21px/1.2 var(--mono);color:var(--ink)}
+.bfig div span{font-size:12.5px;color:var(--mut)}
+.bfacts{display:grid;grid-template-columns:112px minmax(0,1fr);gap:9px 18px;margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.bfacts dt{color:var(--faint)}
+.bfacts dd{margin:0;color:var(--ink);max-width:84ch;overflow-wrap:anywhere}
+.bfacts dd.q{color:var(--mut)}
+.bfacts dd.poor{color:var(--bad)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--faint);margin-right:8px;vertical-align:1px}
+.dot.ok{background:var(--ok)}.dot.poor{background:var(--bad)}
+.use{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
+.use code,.bfile code{font:13px/1.5 var(--mono);background:var(--well);border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--ink);word-break:break-all}
+.mini{background:none;border:1px solid var(--line-2);border-radius:6px;padding:2px 9px;font-size:12.5px;color:var(--mut)}
+.mini:hover{color:var(--ink);border-color:var(--brass-dim)}
+.bfile{margin:14px 0 0;font-size:13.5px;color:var(--mut)}
+.bfile summary{cursor:pointer;color:var(--faint);width:max-content;max-width:100%}
+.bfile summary:hover{color:var(--mut)}
+.bfile dl{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px 18px;margin:12px 0 0}
+.bfile dt{color:var(--faint)}.bfile dd{margin:0}
+.bfile code{color:var(--mut)}
+p.poor{color:var(--bad)}
+.srcs{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 42px 42px;gap:8px;align-items:center}
+.srow.one{grid-template-columns:minmax(0,1fr) 42px}
+.srow input.bad{border-color:var(--bad)}
+.srow .sq{width:42px;min-height:42px;padding:0;justify-content:center;font-size:20px;line-height:1}
+.srow .sq.plus{color:var(--brass);border-color:var(--brass-dim)}
+.srow small{grid-column:1/-1;font-size:12.5px;color:var(--faint);line-height:1.4;margin-top:-3px;overflow-wrap:anywhere}
+.srow small:empty{display:none}
+.srow small.ok{color:var(--ok)}.srow small.bad{color:var(--bad);font-weight:600}
+.srcbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.srcbar span{font-size:12.5px;color:var(--faint)}
+@media (max-width:760px){.bfacts,.bfile dl{grid-template-columns:1fr;gap:2px 0}.bfacts dd,.bfile dd{margin-bottom:8px}.bhead .rm{margin-left:0}}
 .foot small{color:var(--faint);font-size:13px;max-width:52ch}
 .foot .go{flex:none}
 .done{margin-top:18px;padding:18px 20px}
@@ -329,9 +359,10 @@ dialog.bad .dnote{visibility:hidden}
   <h1>Banks of sounds</h1>
   <p class="lead">Etalon lays a text over a sound with a bank: the usual sound of every letter. A bank is made once, from a dataset that already says where every letter is (from another aligner). Make the bank of a new language - one that is said the way it is written - or one more bank for a language that has one, from speech that sounds different (radio, video, a telephone line).</p>
   <div class="panel form">
-    <div class="grp"><h2>1 · A dataset with letter times</h2>
-      <div class="src"><label class="field"><span>owner/name on Hugging Face, or a folder on this disk</span><input type="text" id="bSrc" placeholder="owner/aligned-dataset" autocomplete="off" spellcheck="false"></label>
-        <button class="btn" id="bCols">Read columns</button></div>
+    <div class="grp"><h2>1 · Datasets with letter times</h2>
+      <div class="field"><span>owner/name on Hugging Face, or a folder on this disk. Press + to add another: the bank is then made from all of them.</span></div>
+      <div class="srcs" id="bSrcs"></div>
+      <div class="srcbar"><button class="btn" id="bCols" type="button">Read columns</button><span>Every dataset is looked at on its own: each must have the columns you choose below.</span></div>
       <p class="note" id="bNote" hidden role="status"></p></div>
     <div class="grp"><h2>2 · Which column holds what</h2>
       <div class="row">
@@ -341,9 +372,9 @@ dialog.bad .dnote{visibility:hidden}
     <div class="grp"><h2>3 · The language, and the name of the bank</h2>
       <div class="row">
         <label class="field"><span>Language</span><input type="text" id="bCode" maxlength="32" placeholder="sl" autocomplete="off" spellcheck="false"><small id="bCodeNote">sr, or a short code of your own for another language, e.g. sl.</small></label>
-        <label class="field"><span>Name of the bank</span><input type="text" id="bName" maxlength="32" placeholder="sl-v1" autocomplete="off" spellcheck="false"><small id="bNameNote">With its number, e.g. sl-v1, then sl-v2 for a better one. A language with no bank gets its first, one that has a bank gets one more. Needed for sr (youtube-v1); empty for another language, the bank is called by its code.</small><span class="switchline" id="bOverBox" hidden><input type="checkbox" id="bOver" aria-label="Replace the bank that is there"> Replace it (the old bank is kept as a .bak file)</span></label>
+        <label class="field"><span>Name of the bank</span><input type="text" id="bName" maxlength="32" placeholder="sl-v1" autocomplete="off" spellcheck="false"><small id="bNameNote">With its number, e.g. sl-v1, then sl-v2 for a better one. Needed for sr (youtube-v1). Left empty for another language, the bank is called by its code.</small><span class="switchline" id="bOverBox" hidden><input type="checkbox" id="bOver" aria-label="Replace the bank that is there"> Replace it (the old bank is kept as a .bak file)</span></label>
         <label class="field"><span>Licence of the speech <i>(optional)</i></span><input type="text" id="bLicence" maxlength="80" placeholder="CC BY 4.0" autocomplete="off" spellcheck="false"><small>Written into the card of the bank.</small></label>
-        <label class="field"><span>Hours of speech to read</span><input type="number" id="bHours" min="0.2" step="0.5" value="8"><small>8 are enough.</small></label><span></span></div></div>
+        <label class="field"><span>Hours of speech to read</span><input type="number" id="bHours" min="0.2" step="0.5" value="8"><small>8 are enough. With several datasets: in all, a mix of them.</small></label><span></span></div></div>
     <div class="foot"><small>The bank is kept on this computer as NAME.etalon: numbers and a card, no code.</small>
       <div class="end"><span class="why" id="bWhy" role="status"></span><button class="go" id="goBank" disabled>Make the bank</button></div></div>
   </div>
@@ -351,7 +382,7 @@ dialog.bad .dnote{visibility:hidden}
   <div id="bankOops" class="oops" hidden><b>That did not work.</b><span></span></div>
   <div id="bankDone" class="panel done" hidden></div>
   <h2 class="sub">The banks on this computer</h2>
-  <div id="bankList" class="panel banks" role="list"></div>
+  <div id="bankList" class="banks" role="list"></div>
 </section>
 </main>
 </div>
@@ -579,11 +610,30 @@ async function readColumns(src, ids, optional, guesses, button, note) {
 /* ---------- the banks on this computer ---------- */
 let banks = [];
 const BUILT = ["sr","hr","bs","me","parliament"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const day = made => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(made || ""); return m ? +m[3] + " " + MONTHS[+m[2] - 1] + " " + m[1] : (made || "—"); };
+const count = n => Number(n).toLocaleString("en-US");
+const upper = t => t.charAt(0).toUpperCase() + t.slice(1);
+function bankCard(b) {
+  const fig = (value, label) => `<div><b>${esc(value)}</b><span>${esc(label)}</span></div>`, fact = (label, html, cls) => `<dt>${label}</dt><dd${cls ? ` class="${cls}"` : ""}>${html}</dd>`;
+  const figs = fig(count(b.etalons), "etalons") + (b.hours ? fig((+b.hours).toFixed(1), "hours of speech") : "") + (b.rows ? fig(count(b.rows), "rows") : "") + (b.speakers ? fig(count(b.speakers), "speakers") : "") + fig(day(b.made), "made");
+  const checked = b.check_is === "ok" || b.check_is === "poor";
+  const facts = (b.source ? fact("Made from", esc(upper(b.source))) : "") + (b.licence ? fact("Licence", esc(upper(b.licence))) : "") +
+    (b.check ? fact("Check", `<i class="dot ${checked ? b.check_is : ""}"></i>` + esc(upper(b.check)), b.poor ? "poor" : checked ? "" : "q") : "") +
+    (b.note ? fact("Note", esc(upper(b.note))) : "") +
+    fact("Use it", `<span class="use"><code>${esc(b.use)}</code><button type="button" class="mini" data-copy="${esc(b.use)}">Copy</button></span>`);
+  const file = `<dt>File</dt><dd><code>${esc(b.path)}</code></dd>` + (b.sha ? `<dt>SHA-256</dt><dd><code>${esc(b.sha)}</code></dd>` : "") +
+    (b.format === "pickle" ? `<dt>Format</dt><dd>A file of the old kind (pickle). <code>etalon banks convert ${esc(b.name)}</code> writes it as a .etalon file.</dd>` : "") +
+    (b.backup ? `<dt>Before it</dt><dd>The bank that was there before is kept: <code>${esc(b.backup)}</code></dd>` : "");
+  return `<article class="panel bankcard" role="listitem"><div class="bhead"><h3>${esc(b.name)}</h3><span class="tag${b.removable ? " own" : ""}">${esc(b.badge)}</span>` +
+    `<span class="codes" title="The languages it is used for">${b.codes.map(c => `<i>${esc(c)}</i>`).join("")}</span>` +
+    (b.removable ? `<button class="btn rm" data-name="${esc(b.name)}">Remove</button>` : "") + `</div>` +
+    (b.problem ? `<p class="bwarn">Not used: ${esc(b.problem)}</p>` : "") +
+    `<div class="bfig">${figs}</div><dl class="bfacts">${facts}</dl><details class="bfile"><summary>File and fingerprint</summary><dl>${file}</dl></details></article>`;
+}
 function showBanks() {
-  $("bankList").innerHTML = banks.map(b => `<div class="bankrow" role="listitem"><div class="bk"><b>${esc(b.name)}</b>` +
-    `<span class="kind">${esc(b.what)}</span></div>` + (b.problem ? `<p class="poor">Not used: ${esc(b.problem)}</p>` : "") +
-    `<p>${esc(b.facts)}</p>` + (b.licence ? `<p>Licence of the speech: ${esc(b.licence)}</p>` : "") + (b.check ? `<p class="${b.poor ? "poor" : ""}">Check: ${esc(b.check)}</p>` : "") + (b.note ? `<p>Note: ${esc(b.note)}</p>` : "") + (b.backup ? `<p>The bank that was there before it is kept: <code>${esc(b.backup)}</code></p>` : "") +
-    `<p>${esc(b.kept_as)}</p><code>${esc(b.path)}</code>` + (b.removable ? `<button class="btn rm" data-name="${esc(b.name)}">Remove</button>` : "") + `</div>`).join("") || `<p class="none">No bank was found.</p>`;
+  $("bankList").innerHTML = banks.map(bankCard).join("") || `<p class="none">No bank was found.</p>`;
+  wireCopy($("bankList"));
   $("bankList").querySelectorAll(".rm").forEach(btn => btn.onclick = async () => {
     if (!btn.classList.contains("sure")) { btn.classList.add("sure"); btn.textContent = "Remove for good? Click again"; setTimeout(() => { if (btn.isConnected && !btn.disabled) { btn.classList.remove("sure"); btn.textContent = "Remove"; } }, 5000); return; }
     btn.disabled = true;
@@ -613,7 +663,7 @@ function codeProblem() {
 
 const good = {set:false, bank:false}, checking = {set:false, bank:false};
 async function check(kind) {
-  const p = kind === "set" ? {src:"sSrc", audio:"sAudio", second:"sText", key:"text", lang:$("sLang").value} : {src:"bSrc", audio:"bAudio", second:"bLetters", key:"letters", lang:""};
+  const p = {src:"sSrc", audio:"sAudio", second:"sText", key:"text", lang:$("sLang").value};
   const src = $(p.src).value.trim(), a = $(p.audio).value, b = $(p.second).value;
   const show = (id, r) => { const e = $(id + "Chk"); e.className = "chk" + (r ? (r.ok ? " ok" : " bad") : ""); $(id).classList.toggle("bad", !!r && !r.ok); e.textContent = r ? (r.ok ? "✓ " : "✗ ") + r.what : ""; };
   good[kind] = false; checking[kind] = false; ready2();
@@ -636,22 +686,97 @@ function why(kind, src, a, b, extra) {
   if (checking[kind]) return "Looking at the first row…"; if (!good[kind]) return "A column is not right: see the red note under it."; return extra || "";
 }
 function setReady() { const w = why("set", $("sSrc").value.trim(), $("sAudio").value, $("sText").value); $("sWhy").textContent = w; $("goSet").disabled = !!w; }
-function bankReady() { const c = codeProblem(), typed = $("bCode").value.trim(), w = why("bank", $("bSrc").value.trim(), $("bAudio").value, $("bLetters").value, c.lang || c.name);
+/* ---------- the datasets a bank is made from: one row each, + adds a row ---------- */
+const srcRows = () => [...$("bSrcs").children];
+const bankSources = () => [...new Set(srcRows().map(r => cleanSource(r.querySelector("input").value)).filter(Boolean))];
+function srcSay(row, text, cls) { const e = row.querySelector("small"); e.textContent = text || ""; e.className = cls || ""; row.querySelector("input").classList.toggle("bad", cls === "bad"); }
+function srcButtons() { const rows = srcRows(); rows.forEach(r => { r.querySelector(".minus").hidden = rows.length === 1; r.classList.toggle("one", rows.length === 1); }); }
+const shortName = v => { const p = v.replace(/\/+$/, "").split("/"); return v.startsWith("/") || /^[A-Za-z]:/.test(v) ? p[p.length - 1] : v; };
+/* what the datasets have in common is said, and what only some of them have (so it is not offered below) */
+function columnsNote() {
+  const note = $("bNote"), rows = srcRows().filter(r => r.cols); if (!rows.length) { note.hidden = true; return; }
+  const common = rows[0].cols.filter(n => rows.every(r => r.cols.includes(n))), all = [...new Set(rows.flatMap(r => r.cols))], some = all.filter(n => !common.includes(n));
+  note.hidden = false; note.className = "note";
+  if (rows.length === 1) { note.textContent = "Columns found: " + common.join(", "); return; }
+  if (!common.length) { note.classList.add("bad"); note.textContent = "These datasets have no column in common, so one bank cannot be made from them together."; return; }
+  note.textContent = "Columns that all " + rows.length + " datasets have: " + common.join(", ") + "." + (some.length ? " Not offered below, because not every dataset has them: " + some.map(n => n + " (not in " + rows.filter(r => !r.cols.includes(n)).map(r => shortName(r.querySelector("input").value)).join(", ") + ")").join("; ") + "." : "");
+}
+function srcStale() { good.bank = false; check.b = (check.b || 0) + 1; checking.bank = false; ["bAudio","bLetters"].forEach(id => { $(id + "Chk").textContent = ""; $(id + "Chk").className = "chk"; $(id).classList.remove("bad"); }); bankReady(); }
+function addSrc(focus, after) {
+  const row = document.createElement("div"); row.className = "srow";
+  row.innerHTML = `<input type="text" placeholder="owner/aligned-dataset" autocomplete="off" spellcheck="false" aria-label="A dataset with letter times"><button type="button" class="btn sq plus" title="Add another dataset" aria-label="Add another dataset">+</button><button type="button" class="btn sq minus" title="Take this dataset away" aria-label="Take this dataset away">×</button><small role="status"></small>`;
+  const input = row.querySelector("input");
+  input.addEventListener("input", () => { row.cols = null; srcSay(row, ""); srcStale(); });
+  input.addEventListener("keydown", e => { if (e.key === "Enter") $("bCols").click(); });
+  row.querySelector(".plus").onclick = () => addSrc(true, row);
+  row.querySelector(".minus").onclick = () => { row.remove(); srcButtons(); srcStale(); fillBankColumns(); columnsNote(); if (srcRows().every(r => r.cols)) checkBank(); };
+  if (after) after.after(row); else $("bSrcs").appendChild(row);
+  srcButtons(); if (focus) { input.focus(); srcStale(); }
+}
+function fillBankColumns() {
+  const rows = srcRows().filter(r => r.cols); if (!rows.length) return [];
+  const common = rows[0].cols.filter(n => rows.every(r => r.cols.includes(n))), kept = ["bAudio","bLetters","bSpeaker"].map(id => $(id).value);
+  const guess = columnsInto([{columns: common.map(n => [n])}], ["bAudio","bLetters","bSpeaker"], ["bSpeaker"]);
+  [["bAudio",["audio"]],["bLetters",["letters"]],["bSpeaker",SPEAKERS]].forEach((g, i) => { if (kept[i] && common.includes(kept[i])) $(g[0]).value = kept[i]; else guess(...g); });
+  return common;
+}
+async function readBankColumns() {
+  const note = $("bNote"), rows = srcRows(); note.className = "note"; note.hidden = false;
+  rows.forEach(r => { const i = r.querySelector("input"); i.value = cleanSource(i.value); });
+  const full = rows.filter(r => r.querySelector("input").value);
+  if (!full.length) { note.classList.add("bad"); note.textContent = "First write the name of a dataset: owner/name on Hugging Face, or a folder on this disk."; rows[0].querySelector("input").focus(); return; }
+  const wait = "Looking into " + (full.length > 1 ? "the " + full.length + " datasets" : "the dataset") + ". From Hugging Face this can take up to half a minute each.";
+  $("bCols").disabled = true; note.textContent = wait; openWork(DOING.cols, wait); let failed = 0;
+  for (const [n, row] of full.entries()) {
+    const name = row.querySelector("input").value; srcSay(row, "Reading its columns…"); $("dLine").textContent = "Dataset " + (n + 1) + " of " + full.length + ": " + name;
+    try { const j = await api("/api/columns?source=" + encodeURIComponent(name)); row.cols = [...new Set(j.files.flatMap(f => f.columns.map(c => c[0])))]; srcSay(row, "✓ " + row.cols.length + " columns: " + row.cols.join(", "), "ok"); }
+    catch (e) { row.cols = null; failed++; srcSay(row, "✗ The columns could not be read. " + e.message, "bad"); }
+  }
+  fillBankColumns();
+  if (failed) { note.classList.add("bad"); note.textContent = failed === 1 ? "One dataset could not be read: see the red note under it." : failed + " datasets could not be read: see the red notes under them."; failWork(note.textContent); }
+  else { columnsNote(); closeWork(); }
+  $("bCols").disabled = false;
+}
+/* the chosen columns are looked at in EVERY dataset: a wrong one is told under the dataset it is wrong in */
+async function checkBank() {
+  const a = $("bAudio").value, b = $("bLetters").value, sp = $("bSpeaker").value, rows = srcRows().filter(r => r.querySelector("input").value.trim());
+  const mark = (id, ok, text) => { const e = $(id + "Chk"); e.className = "chk" + (ok === null ? "" : ok ? " ok" : " bad"); e.textContent = text; $(id).classList.toggle("bad", ok === false); };
+  good.bank = false; checking.bank = false; const mine = check.b = (check.b || 0) + 1;
+  if (!rows.length || (!a && !b)) { mark("bAudio", null, ""); mark("bLetters", null, ""); bankReady(); return; }
+  if (a && a === b) { mark("bAudio", false, "✗ the same column cannot be both"); mark("bLetters", false, "✗ the same column cannot be both"); bankReady(); return; }
+  if (rows.some(r => !r.cols)) { mark("bAudio", null, ""); mark("bLetters", null, ""); bankReady(); return; }
+  checking.bank = true; bankReady(); mark("bAudio", null, a ? "Looking at the first row…" : ""); mark("bLetters", null, b ? "Looking at the first row…" : "");
+  let allGood = true, goodA = true, goodB = true, one = null;
+  for (const row of rows) {
+    const name = row.querySelector("input").value.trim(), missing = [a, b, sp].filter(c => c && !row.cols.includes(c));
+    if (missing.length) { allGood = false; goodA = goodA && !missing.includes(a); goodB = goodB && !missing.includes(b); srcSay(row, "✗ This dataset has no column " + missing.map(m => "“" + m + "”").join(", ") + ". It has: " + row.cols.join(", "), "bad"); continue; }
+    srcSay(row, "Looking at its first row…");
+    try {
+      const j = await api(`/api/check?source=${encodeURIComponent(name)}&audio=${encodeURIComponent(a)}&letters=${encodeURIComponent(b)}&lang=`);
+      if (mine !== check.b) return;
+      const parts = [[a, j.audio], [b, j.letters]].filter(p => p[0] && p[1]), ok = parts.every(p => p[1].ok); one = one || j;
+      srcSay(row, parts.map(p => (p[1].ok ? "✓ " : "✗ ") + p[0] + ": " + p[1].what).join("   ") + (sp ? "   ✓ " + sp + ": the speaker" : ""), ok ? "ok" : "bad");
+      allGood = allGood && ok; goodA = goodA && !(a && j.audio && !j.audio.ok); goodB = goodB && !(b && j.letters && !j.letters.ok);
+    } catch (e) { if (mine !== check.b) return; allGood = goodA = goodB = false; srcSay(row, "✗ " + e.message, "bad"); }
+  }
+  const several = rows.length > 1, sum = (id, fine, r) => mark(id, !$(id).value ? null : several ? fine : !!(r && r.ok), !$(id).value ? "" : several ? (fine ? "✓ right in all " + rows.length + " datasets" : "✗ not right in every dataset: see the red note above") : r ? (r.ok ? "✓ " : "✗ ") + r.what : fine ? "" : "✗ see the red note above");
+  sum("bAudio", goodA, one && one.audio); sum("bLetters", goodB, one && one.letters);
+  good.bank = allGood && !!a && !!b; checking.bank = false; bankReady();
+}
+function bankReady() { const c = codeProblem(), typed = $("bCode").value.trim(), w = why("bank", bankSources().join(" "), $("bAudio").value, $("bLetters").value, c.lang || c.name);
   $("bCodeNote").textContent = typed && c.lang ? c.lang : "sr, or a short code of your own for another language, e.g. sl."; $("bCodeNote").classList.toggle("bad", !!(typed && c.lang));
-  $("bNameNote").textContent = c.name || "With its number, e.g. sl-v1, then sl-v2 for a better one. A language with no bank gets its first, one that has a bank gets one more. Needed for sr (youtube-v1); empty for another language, the bank is called by its code."; $("bNameNote").classList.toggle("bad", !!c.name);
+  $("bNameNote").textContent = c.name || "With its number, e.g. sl-v1, then sl-v2 for a better one. Needed for sr (youtube-v1). Left empty for another language, the bank is called by its code."; $("bNameNote").classList.toggle("bad", !!c.name);
   $("bWhy").textContent = w; $("goBank").disabled = !!w; }
 function ready2() { setReady(); bankReady(); }
 
 const SPEAKERS = ["speaker","speaker_id","client_id","speaker_name"];
 $("sCols").onclick = async () => { await readColumns($("sSrc"), ["sAudio","sText","sSpeaker"], ["sSpeaker"], [["sAudio",["audio"]],["sText",["text","sentence","transcription","transcript","words"]],["sSpeaker",SPEAKERS]], $("sCols"), $("sNote")); check("set"); };
-$("bCols").onclick = async () => { await readColumns($("bSrc"), ["bAudio","bLetters","bSpeaker"], ["bSpeaker"], [["bAudio",["audio"]],["bLetters",["letters"]],["bSpeaker",SPEAKERS]], $("bCols"), $("bNote")); check("bank"); };
+$("bCols").onclick = async () => { await readBankColumns(); checkBank(); };
 $("sSrc").addEventListener("keydown", e => { if (e.key === "Enter") $("sCols").click(); });
-$("bSrc").addEventListener("keydown", e => { if (e.key === "Enter") $("bCols").click(); });
 ["sAudio","sText","sLang"].forEach(id => $(id).addEventListener("change", () => check("set")));
 $("sLang").addEventListener("change", fillLanguages);
-["bAudio","bLetters"].forEach(id => $(id).addEventListener("change", () => check("bank")));
+["bAudio","bLetters","bSpeaker"].forEach(id => $(id).addEventListener("change", checkBank));
 $("sSrc").addEventListener("input", () => { good.set = false; setReady(); });
-$("bSrc").addEventListener("input", () => { good.bank = false; bankReady(); });
 $("bCode").addEventListener("input", bankReady); $("bName").addEventListener("input", bankReady); $("bOver").addEventListener("change", bankReady);
 
 const tile = (v, label) => `<div><b>${esc(v)}</b><span>${label}</span></div>`;
@@ -667,7 +792,7 @@ $("goSet").onclick = run("set", $("goSet"), async () => { $("setDone").hidden = 
     d.innerHTML = `<div class="tiles">${tile(r.laid + " of " + r.rows, "rows laid")}${tile(r.hours.toFixed(2), "hours of speech")}${tile(Math.round(r.seconds) + " s", "the work took")}</div>` +
       (r.page ? `<a class="btn" target="_blank" rel="noopener" href="/api/page?id=${lastSet}">Hear the first rows</a>` : "") + where(r.out);
     wireCopy(d); d.scrollIntoView({block:"nearest"}); });
-$("goBank").onclick = run("bank", $("goBank"), () => { $("bankDone").hidden = true; return api("/api/bank", {source:$("bSrc").value.trim(), audio_column:$("bAudio").value,
+$("goBank").onclick = run("bank", $("goBank"), () => { $("bankDone").hidden = true; return api("/api/bank", {sources:bankSources(), source:bankSources()[0], audio_column:$("bAudio").value,
   letters_column:$("bLetters").value, speaker_column:$("bSpeaker").value, lang:$("bCode").value.trim().toLowerCase(), name:$("bName").value.trim().toLowerCase(), licence:$("bLicence").value.trim(), hours:$("bHours").value, overwrite:$("bOver").checked}); },
   r => { const d = $("bankDone"); d.hidden = false;
     d.innerHTML = (r.one_more ? `<div class="tiles">${tile(r.name, "the new bank")}${tile(r.lang, "its language")}</div><p style="margin:0;color:var(--mut)">From now on it is tried beside the other banks of ${esc(r.lang)}, and the one that fits a recording best is used. To ask for it by name: <code>--bank ${esc(r.name)}</code></p>`
@@ -676,7 +801,7 @@ $("goBank").onclick = run("bank", $("goBank"), () => { $("bankDone").hidden = tr
     wireCopy(d); loadLanguages(); loadBanks(); });
 
 ["sAudio","sText","sSpeaker","bAudio","bLetters","bSpeaker"].forEach(id => { $(id).innerHTML = `<option value="">— read the columns first —</option>`; });
-loadLanguages(); loadBanks(); ready(); ready2(); requestAnimationFrame(frame);
+addSrc(false); loadLanguages(); loadBanks(); ready(); ready2(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>

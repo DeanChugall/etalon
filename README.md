@@ -213,6 +213,19 @@ etalon bank OWNER/NAME --lang sr --name youtube-v1 --audio_column audio --letter
 etalon recording.wav text.txt --lang sl --bank sl-v2
 ```
 
+**One bank from several datasets.** Name them one after another; on the page, press `+` beside
+the field of the dataset to add a row:
+
+```
+etalon bank OWNER/ONE OWNER/TWO --lang sr --name mix-v1 --audio_column audio --letters_column letters
+```
+
+Every dataset must have the columns you name, under the same names. That is looked at before
+anything is read, dataset by dataset, and one that lacks a column is named (the page says it under
+the row of that dataset). They are read in turns, always the one least read so far, so the hours
+you ask for are shared among them, and what a short dataset cannot give the others do. A speaker
+label that turns up in two datasets counts as two speakers.
+
 The old bank can stay beside the new one, or go: `etalon banks remove sl-v1`. The language stays
 as long as one bank of it is on the computer; the earliest made of them is its first bank (the
 others were made beside it and number the letters as it does).

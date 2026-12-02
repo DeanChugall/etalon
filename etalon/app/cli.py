@@ -117,7 +117,10 @@ def _bank_parser() -> argparse.ArgumentParser:
         "language (--lang sl), or one more bank for a language that has one (--lang sr --name youtube-v1).",
     )
     parser.add_argument(
-        "dataset", help="OWNER/NAME on Hugging Face, or a folder of parquet files on this disk"
+        "dataset",
+        nargs="+",
+        help="OWNER/NAME on Hugging Face, or a folder of parquet files on this disk. Several may be given, one "
+        "after another: the bank is then made from all of them (each must have the same columns)",
     )
     parser.add_argument(
         "--lang",
@@ -165,7 +168,8 @@ def _run_bank(arguments: argparse.Namespace) -> int:
             "kept as a .bak file); to keep both, give the new one another name. Every bank:  etalon banks"
         )
     if not arguments.audio_column or not arguments.letters_column:
-        _show_columns(arguments.dataset, arguments.split)
+        for dataset in arguments.dataset:
+            _show_columns(dataset, arguments.split)
         print("Say which holds the sound and which the letters:   --audio_column NAME --letters_column NAME")
         return 0
     make_language_bank(

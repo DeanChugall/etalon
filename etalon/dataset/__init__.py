@@ -7,7 +7,7 @@ This part needs `pyarrow`, and `huggingface_hub` for a repository:  pip install 
 
 from .bank_check import check_bank, check_in_words
 from .files import _first_rows, _groups, _parquet_files, _sound_of, _text_of, check_columns, columns_of
-from .language_bank import _timed_letters, make_language_bank, names_of_a_new_bank
+from .language_bank import _timed_letters, make_language_bank, names_of_a_new_bank, sources_of
 from .rows import LONG_ROW_S, _Rows, align_dataset
 
 __all__ = [
@@ -26,4 +26,5 @@ __all__ = [
     "columns_of",
     "make_language_bank",
     "names_of_a_new_bank",
+    "sources_of",
 ]

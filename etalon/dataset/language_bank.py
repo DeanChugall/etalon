@@ -7,6 +7,9 @@
     etalon bank OWNER/NAME --lang sr --name youtube-v1 --audio_column audio --letters_column letters
         ONE MORE bank for a language that has a bank (beside sl-v1; beside the parliament's)
 
+    etalon bank OWNER/ONE OWNER/TWO --lang sr --name mix-v1 --audio_column audio --letters_column letters
+        ONE bank from SEVERAL datasets: each must have the columns, their files are read in turns
+
 Which of the two it is, is not said: a language that has no bank on this disk gets its first, a
 language that has one gets one more.
 
@@ -21,6 +24,7 @@ And AFTER it the new bank is tried on rows that were kept out of it (bank_check.
 from __future__ import annotations
 
 import time
+from itertools import zip_longest
 
 import numpy as np
 
@@ -43,7 +47,7 @@ from ..soundbank import (
 from ..soundbank.files import SERBIAN
 from ..text.words import letters_of_any_language
 from .bank_check import check_bank, check_in_words
-from .files import _groups, _parquet_files, _sound_of
+from .files import _first_rows, _groups, _parquet_files, _sound_of
 
 ROWS_TO_FIND_A_SLIDE = 8  # the slide of a speaker is found on this many of his rows
 MIN_MINUTES = 10  # a bank is not made of less speech than this
@@ -75,25 +79,97 @@ def _times_fit_sound(samples: np.ndarray, timed: list[TimedLetter]) -> bool:
     return timed[-1][2] <= last_row + _SLACK_S * 100 and timed[0][1] >= -5 and timed[-1][2] > timed[0][1]
 
 
+def sources_of(source) -> list[str]:
+    """The datasets a bank is asked to be made from: one name, or several - each once, in the order given."""
+    given = [source] if isinstance(source, str) else list(source or [])
+    out: list[str] = []
+    for name in given:
+        name = str(name or "").strip()
+        if name and name not in out:
+            out.append(name)
+    if not out:
+        raise EtalonError("say which dataset the bank is made from: OWNER/NAME on Hugging Face, or a folder")
+    return out
+
+
+def _files_of(sources: list[str], split, needed: list[str]):
+    """The parquet files of every dataset, how to open any of them, and which dataset each belongs to.
+
+    With several datasets every one must have the columns (looked at before anything is read, and
+    said by name - `_groups` alone would quietly pass a whole dataset over), and their files are
+    listed in turns; in what order they are READ is decided by `_in_turns`, as the reading goes.
+    """
+    lists, openers, which = [], {}, {}
+    for n, name in enumerate(sources):
+        files, opener = _parquet_files(name, split)
+        if len(sources) > 1:
+            try:
+                _first_rows(files, opener, needed, 1)
+            except EtalonError as problem:
+                raise EtalonError(f"the dataset '{name}': {problem}") from None
+        for path in files:
+            openers[path] = opener
+            which[path] = n
+        lists.append(files)
+    mixed = [path for turn in zip_longest(*lists) for path in turn if path is not None]
+    return mixed, (lambda path: openers[path](path)), (which if len(sources) > 1 else None)
+
+
+def _in_turns(files, opener, needed, which, share, read):
+    """The row groups of several datasets as (file, table): always from the dataset LEAST READ so far.
+
+    `read` (the number of a dataset -> the seconds taken from it) is kept by whoever takes the
+    rows. A dataset that has had its `share` of seconds waits while another still has files, so
+    one big file does not use up the hours alone; what a short dataset cannot give, the others do.
+    The order depends only on what was read, so it is the same in every round.
+    """
+    queues: dict[int, list[str]] = {}
+    for path in files:
+        queues.setdefault(which[path], []).append(path)
+    found = False
+    passed: list[str] = []
+    while any(queues.values()):
+        turn = min((n for n, left in queues.items() if left), key=lambda n: (read.get(n, 0.0), n))
+        path = queues[turn].pop(0)
+        try:
+            for _, table, _ in _groups([path], opener, needed, count=False):
+                found = True
+                yield path, table
+                if read.get(turn, 0.0) >= share and any(left for n, left in queues.items() if n != turn):
+                    break  # its share is read; the others have their turn
+        except EtalonError as problem:  # a file without the columns (an index beside the sound)
+            passed.append(str(problem))
+    if not found:
+        raise EtalonError(passed[0] if passed else f"no file has the columns {', '.join(needed)}")
+
+
 def _speech_with_letters(
-    files, opener, audio_column, letters_column, speaker_column, hours, label, passed_over=None
+    files, opener, audio_column, letters_column, speaker_column, hours, label, passed_over=None, which=None
 ):
     """Every usable row as (its number, samples, timed letters, speaker), until `hours` of speech were read.
 
     The rows come in the same order every time, so a row has the same number in every round.
     A row whose letter times do not fit its sound is passed over. If most of the first rows are
     like that, the times are not what Etalon needs, and the work stops before it has begun.
-    `passed_over`, a list, gets one entry for every row passed over for its times.
+    `passed_over`, a list, gets one entry for every row passed over for its times. `which` (a file
+    -> the number of its dataset) is given when the files are of several datasets.
     """
     needed = [audio_column, letters_column] + ([speaker_column] if speaker_column else [])
     seconds = 0.0
     n_rows = 0
     judged = misfits = 0
     started = time.time()
-    for _, table, _ in _groups(files, opener, needed, count=False):
+    read: dict[int, float] = {}  # with several datasets: the seconds taken from each
+    if which is None:
+        tables = ((path, table) for path, table, _ in _groups(files, opener, needed, count=False))
+    else:
+        tables = _in_turns(files, opener, needed, which, hours * 3600 / len(set(which.values())), read)
+    for path, table in tables:
         sounds = table.column(audio_column).to_pylist()
         letters = table.column(letters_column).to_pylist()
         speakers = table.column(speaker_column).to_pylist() if speaker_column else [None] * len(sounds)
+        if which is not None and speaker_column:  # the same label in two datasets is two speakers
+            speakers = [f"{which[path]}:{speaker}" for speaker in speakers]
         for cell, row_letters, speaker in zip(sounds, letters, speakers):
             samples = _sound_of(cell) if cell is not None else None
             timed = _timed_letters(row_letters)
@@ -115,6 +191,8 @@ def _speech_with_letters(
                     passed_over.append(n_rows)
                 continue
             seconds += len(samples) / SAMPLE_RATE
+            if which is not None:
+                read[which[path]] = read.get(which[path], 0.0) + len(samples) / SAMPLE_RATE
             yield n_rows, samples, timed, speaker
             n_rows += 1
         print(
@@ -176,6 +254,11 @@ def make_language_bank(
 ) -> str:
     """Make a bank of sounds from a dataset that has the times of its letters.
 
+    `source` is one dataset or a list of them (OWNER/NAME on Hugging Face, or a folder). With
+    several, every one must have the same columns - that is looked at first, and a dataset that
+    lacks one is named - and they are read in turns, always the one least read so far, so the
+    hours asked for are shared among them (what a short dataset cannot give, the others do).
+
     Every row needs its sound and, in `letters_column`, a list of {letter, start, end} (seconds
     from the start of the row). Such a dataset comes from another aligner, once; from then on
     Etalon lays that language itself. `hours` of speech are read (8 are enough: 8 and 32 hours gave
@@ -232,7 +315,10 @@ def make_language_bank(
             language
         )  # and its letters become the letters in use: the new bank numbers them the same
         beside, guide = next((other, made) for other, made in known.items() if other != name)
-    files, opener = _parquet_files(source, split)
+    sources = sources_of(source)
+    files, opener, which = _files_of(
+        sources, split, [audio_column, letters_column] + ([speaker_column] if speaker_column else [])
+    )
     if not one_more:
         LETTER_IDS.clear()
         LETTER_IDS["#"] = 0
@@ -276,6 +362,7 @@ def make_language_bank(
             hours,
             label,
             passed_over if first else None,
+            which,
         ):
             if first:
                 counted["seconds"] += len(samples) / SAMPLE_RATE
@@ -323,6 +410,7 @@ def make_language_bank(
             hours,
             f"the bank of '{name}', round 1",
             passed_over,
+            which,
         ):
             counted["seconds"] += len(samples) / SAMPLE_RATE
             counted["rows"] += 1
@@ -340,7 +428,8 @@ def make_language_bank(
     seconds, n_rows = counted["seconds"], counted["rows"]
     check = check_bank(made, list(aside.values()))
     info = {
-        "source": str(source),
+        "source": ", ".join(sources),
+        "sources": sources,
         "licence": str(licence).strip() if licence else "",
         "hours": round(seconds / 3600, 2),
         "rows": n_rows,

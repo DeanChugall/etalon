@@ -161,6 +161,25 @@ def _banks() -> list[dict]:
                 "poor": (entry.info.get("check") or {}).get("verdict") == "poor",
                 "kept_as": bank_words.kept_as(entry),
                 "problem": "" if entry.usable else entry.problem,
+                # the same, piece by piece, for the card of the bank on the page
+                "badge": (
+                    "Comes with Etalon"
+                    if entry.kind == "built in"
+                    else f"First bank of {entry.language}" if entry.kind == "language" else "One more bank"
+                ),
+                "codes": entry.languages.split(", "),
+                "use": f"--lang {entry.language}" + (f" --bank {entry.name}" if entry.kind == "more" else ""),
+                "etalons": entry.etalons,
+                "made": entry.made,
+                "hours": entry.info.get("hours"),
+                "rows": entry.info.get("rows"),
+                "speakers": entry.info.get("speakers"),
+                "source": str(entry.info.get("source") or ""),
+                "check_is": (
+                    (entry.info.get("check") or {}).get("verdict", "") if entry.kind != "built in" else ""
+                ),
+                "sha": str(entry.info.get("sha256") or ""),
+                "format": entry.file_format,
                 "path": entry.path,
                 "backup": entry.backup,
                 "removable": entry.removable,
@@ -217,7 +236,7 @@ def _make_bank(body: dict) -> _Job:
 
     def work() -> dict:
         path = make_language_bank(
-            body["source"],
+            body.get("sources") or body["source"],
             body.get("lang", ""),
             body["audio_column"],
             body["letters_column"],
