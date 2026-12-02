@@ -1,16 +1,28 @@
-"""Where the banks of sounds lie on the disk: reading, keeping, listing and removing them.
+"""The banks of sounds on this disk: finding, reading, keeping, listing and removing them.
 
-There are three kinds of bank:
+A bank is a file NAME.etalon (see format.py). Three kinds are told apart:
 
-  the parliament's   comes with the package (`BANK_FILE`). Serbian, Croatian, Bosnian and
-                     Montenegrin are laid with it. It can be neither replaced nor removed.
-  more Serbian ones  kept together in one file beside it (`MORE_BANKS_FILE`), if that file is
-                     there; for a recording every one of them is tried and the best fit is kept.
-  a language's own   made by the user with `etalon bank`, one file per language: bank_<code>.pkl
-                     in `USER_DIR` (~/.etalon, or ETALON_DATA).
+  built in   the parliament's bank, which comes with the package. Serbian, Croatian, Bosnian and
+             Montenegrin are laid with it. It can be neither replaced nor removed.
+  language   the bank a user made for another language; its name is the code of the language
+             (sl.etalon is the bank of --lang sl).
+  more       one more bank for a language that has a bank already - for Serbian beside the
+             parliament's (youtube-v1.etalon), or beside a user's own. For a recording every bank
+             of its language is tried and the best fit is taken, or one is asked for by name.
 
-A bank is made once and kept. Making a bank again never silently replaces the one that is there:
-it has to be asked for, and the bank that was there is kept beside the new one as a .bak file.
+The banks a user makes lie in `USER_DIR` (~/.etalon, or ETALON_DATA), one file each, so that one
+can be removed, sent or fetched without touching another.
+
+A bank is made once and kept. Making one again never silently replaces the one that is there: it
+has to be asked for, and the bank that was there is kept beside the new one as a .bak file.
+
+THE NUMBERS OF THE LETTERS. Every bank numbers the letters it knows. The banks of one language are
+used together, so they must agree: a bank made later numbers the letters of the earlier ones the
+same way and gives new letters the next free numbers. A bank that does not agree (it was made on
+another computer, beside other banks) is listed, with the reason, and not used.
+
+Files Etalon wrote up to 0.1.3 (pickles: bank_<code>.pkl, and several Serbian banks in one file)
+are still found and read.
 """
 
 from __future__ import annotations
@@ -20,6 +32,7 @@ import os
 import pickle
 import random
 import re
+import shutil
 import time
 from typing import NamedTuple
 
@@ -39,49 +52,56 @@ from ..config import (
     USER_DIR,
 )
 from ..errors import EtalonError
+from .format import EXTENSION, read_bank_file, read_card, read_old_pickle, write_bank_file
 from .model import LETTER_IDS, Bank, Sums, is_held_out_speaker, make_sums, timed_letters
 
-_CODE = re.compile(r"[a-z][a-z0-9_-]{0,15}")
+_CODE = re.compile(r"[a-z][a-z0-9_-]{0,31}")
+SERBIAN = BUILT_IN_LANGUAGES[0]  # the languages that come with the package are one family, kept under "sr"
+RESERVED = BUILT_IN_LANGUAGES + (PARLIAMENT, "auto")
+_PARLIAMENT_CARD = {
+    "name": PARLIAMENT,
+    "language": SERBIAN,
+    "source": "ParlaSpeech-RS 4.0, speech of the Serbian parliament (8000 runs)",
+    "licence": "CC BY-SA 4.0",
+}
 
 
 class BankInfo(NamedTuple):
     """One bank on this disk, as `etalon banks` shows it."""
 
     name: str  # the name it is asked for by: --bank NAME, or --lang NAME for a language's own
-    kind: str  # "built in" | "more" | "language"
-    languages: str  # the languages it is used for
+    kind: str  # "built in" | "language" | "more"
+    languages: str  # the languages it is used for, in words
     path: str
-    made: str  # when its file was written, YYYY-MM-DD HH:MM
+    made: str  # when it was made (its card), or when its file was written, YYYY-MM-DD HH:MM
     etalons: int  # how many classes of sound have an etalon of their own
     letters: str  # the letters it knows
-    info: dict  # what was written down when it was made (hours, rows, speakers, source, check); may be empty
+    info: dict  # its card: hours, rows, speakers, source, licence, check, sha256 ... (may be nearly empty)
     removable: bool
     backup: str  # the bank that was there before it, if one is kept ("" if none)
+    language: str = SERBIAN  # the code of its language ("sr" for the family that comes with the package)
+    file_format: str = "etalon"  # "etalon", or "pickle" for a file written up to 0.1.3
+    usable: bool = True
+    problem: str = ""  # why it is not used, if it is not
+
+
+class _Record(NamedTuple):
+    """A bank found on the disk, before it is read."""
+
+    name: str
+    kind: str
+    language: str
+    path: str
+    file_format: str
+    made: str
+    letters: dict
+    card: dict
+    etalons: int
 
 
 # ------------------------------------------------------------------------------------------------
-# reading and writing one file
+# small things
 # ------------------------------------------------------------------------------------------------
-def _save(path: str, content: dict) -> None:
-    """Write a bank file whole, so that a stop in the middle cannot leave half a file."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "wb") as handle:
-        pickle.dump(
-            {**content, "lid": dict(LETTER_IDS), "npar": BANK_RUNS, "dim": BANK_DIM}, handle, protocol=4
-        )
-    os.replace(tmp, path)
-
-
-def _load(path: str) -> dict | None:
-    """A kept file, if it was made with the same settings."""
-    if not os.path.isfile(path):
-        return None
-    with open(path, "rb") as handle:
-        kept = pickle.load(handle)
-    return kept if kept.get("npar") == BANK_RUNS and kept.get("dim") == BANK_DIM else None
-
-
 def _use_letters(ids: dict[str, int]) -> None:
     """Make these the numbers of the letters (a bank only makes sense with its own numbers)."""
     LETTER_IDS.clear()
@@ -96,8 +116,164 @@ def _alphabet(ids: dict[str, int]) -> str:
     return " ".join(letter for letter in ids if letter != "#")
 
 
+def family(code: str) -> str:
+    """The language a bank is kept under: 'sr' for every language that comes with the package."""
+    code = str(code or "").strip().lower()
+    return SERBIAN if code in BUILT_IN_LANGUAGES else code
+
+
+def _in_words(language: str) -> str:
+    return ", ".join(BUILT_IN_LANGUAGES) if language == SERBIAN else language
+
+
+def _agrees(ids: dict[str, int], letters: dict[str, int]) -> bool:
+    """May a bank with these letters be used beside banks whose letters are `ids`? It must number
+    every letter they know the same way (its own further letters come after)."""
+    return all(letters.get(letter) == number for letter, number in ids.items())
+
+
+def _folders() -> list[str]:
+    """Where bank files are looked for, in this order (the user's folder first)."""
+    out = []
+    for folder in (USER_DIR, os.path.join(DATA_DIR, "slaganje"), DATA_DIR):
+        if folder not in out:
+            out.append(folder)
+    return out
+
+
+def _save_pickle(path: str, content: dict) -> None:
+    """A file of the old kind, written whole (only for the files that are of the old kind already)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as handle:
+        pickle.dump(
+            {**content, "lid": dict(LETTER_IDS), "npar": BANK_RUNS, "dim": BANK_DIM}, handle, protocol=4
+        )
+    os.replace(tmp, path)
+
+
 # ------------------------------------------------------------------------------------------------
-# the bank of the parliament, and the other Serbian banks kept beside it
+# the names
+# ------------------------------------------------------------------------------------------------
+def check_name(name: str) -> str:
+    """The name a bank may be called by, in lower case - or an error that says why not.
+
+    A name is short: a letter, then letters, digits, - or _ (32 characters at most), e.g. sl or
+    youtube-v2. It becomes a file name, so nothing else is let through. The names that mean
+    something to Etalon already (sr, hr, bs, me, parliament, auto) cannot be taken.
+    """
+    name = str(name or "").strip().lower()
+    if name in BUILT_IN_LANGUAGES:
+        raise EtalonError(
+            f"'{name}' comes with Etalon ({', '.join(BUILT_IN_LANGUAGES)} are laid with the bank of the "
+            "parliament), so a bank called that would never be used. To make ONE MORE bank for these languages "
+            f"give it a name of its own:  --lang {name} --name youtube-v1.   For another language give its own "
+            "code, e.g.  --lang sl"
+        )
+    if name in RESERVED:
+        raise EtalonError(f"'{name}' means something to Etalon already; choose another name")
+    if not _CODE.fullmatch(name):
+        raise EtalonError(
+            f"'{name}' cannot be the name of a bank or the code of a language: a name is short, such as sl or "
+            "youtube-v2 (a letter first, then letters, digits, - or _; 32 characters at most)"
+        )
+    return name
+
+
+def check_code(code: str) -> str:
+    """The code a NEW language may be called by (the same rule as for the name of a bank)."""
+    return check_name(code)
+
+
+# ------------------------------------------------------------------------------------------------
+# what is on the disk
+# ------------------------------------------------------------------------------------------------
+def _records() -> list[_Record]:
+    """Every bank on this disk, the parliament's first. Only the cards are read (and the old files,
+    which have no card, whole)."""
+    found: list[_Record] = []
+    if os.path.isfile(BANK_FILE):
+        if BANK_FILE.endswith(EXTENSION):
+            card = read_card(BANK_FILE)
+            found.append(_Record(PARLIAMENT, "built in", SERBIAN, BANK_FILE, "etalon", card.get("made") or _written(BANK_FILE), card.get("letters", {}), card, int(card.get("etalons", 0))))  # fmt: skip
+        else:
+            kept = read_old_pickle(BANK_FILE)
+            if kept:
+                found.append(_Record(PARLIAMENT, "built in", SERBIAN, BANK_FILE, "pickle", _written(BANK_FILE), kept["lid"], dict(_PARLIAMENT_CARD), int(kept["bank"][4])))  # fmt: skip
+    more = read_old_pickle(MORE_BANKS_FILE)
+    if more:
+        for name, made in more.get("banks", {}).items():
+            card = dict((more.get("info") or {}).get(name) or {})
+            found.append(_Record(name, "more", SERBIAN, MORE_BANKS_FILE, "pickle", _written(MORE_BANKS_FILE), more.get("lid", {}), card, int(made[4])))  # fmt: skip
+    seen = {record.name for record in found}
+    for folder in _folders():
+        for path in sorted(glob.glob(os.path.join(folder, "*" + EXTENSION))):
+            name = os.path.basename(path)[: -len(EXTENSION)]
+            if (
+                os.path.abspath(path) == os.path.abspath(BANK_FILE)
+                or name in seen
+                or name in RESERVED
+                or not _CODE.fullmatch(name)
+            ):
+                continue
+            try:
+                card = read_card(path)
+            except EtalonError:
+                continue  # not a bank file, whatever its name says
+            language = family(card.get("language") or name)
+            kind = "language" if name == language and language != SERBIAN else "more"
+            seen.add(name)
+            found.append(_Record(name, kind, language, path, "etalon", card.get("made") or _written(path), card.get("letters", {}), card, int(card.get("etalons", 0))))  # fmt: skip
+    for folder in _folders():  # a language's own bank, as Etalon up to 0.1.3 wrote it
+        for path in sorted(glob.glob(os.path.join(folder, "bank_*.pkl"))):
+            code = os.path.basename(path)[len("bank_") : -len(".pkl")]
+            if code in seen or code in RESERVED or not _CODE.fullmatch(code):
+                continue
+            kept = read_old_pickle(path)
+            if kept and "bank" in kept:
+                seen.add(code)
+                found.append(_Record(code, "language", code, path, "pickle", _written(path), kept.get("lid", {}), dict(kept.get("info") or {}), int(kept["bank"][4])))  # fmt: skip
+    return found
+
+
+def _in_use(records: list[_Record]) -> dict[str, str]:
+    """name -> why it is NOT used ('' = it is used). The banks of a language are taken in the order
+    they were made, its first bank first; one that numbers the letters otherwise is left out."""
+    verdict: dict[str, str] = {}
+    for language in {record.language for record in records}:
+        mine = [record for record in records if record.language == language]
+        first = [record for record in mine if record.kind in ("built in", "language")]
+        if not first:
+            for record in mine:
+                verdict[record.name] = f"the bank '{language}' it was made beside is not on this disk"
+            continue
+        ids = dict(first[0].letters)
+        verdict[first[0].name] = ""
+        for record in sorted((r for r in mine if r is not first[0]), key=lambda r: (r.made, r.name)):
+            if _agrees(ids, record.letters):
+                ids.update(record.letters)
+                verdict[record.name] = ""
+            else:
+                verdict[record.name] = (
+                    "it numbers its letters otherwise than the banks it would be used with (it was made beside other banks)"
+                )
+    return verdict
+
+
+def _read(record: _Record) -> tuple[Bank, dict[str, int]]:
+    """The bank of a record and the numbers of its letters."""
+    if record.file_format == "etalon":
+        bank, letters, _ = read_bank_file(record.path)
+        return bank, letters
+    kept = read_old_pickle(record.path)
+    if not kept:
+        raise EtalonError(f"{record.path} cannot be read any more")
+    made = kept["banks"][record.name] if "banks" in kept else kept["bank"]
+    return Bank(*made), dict(kept["lid"])
+
+
+# ------------------------------------------------------------------------------------------------
+# the bank of the parliament
 # ------------------------------------------------------------------------------------------------
 def _parliament_sums() -> Sums:
     for path in (PARLIAMENT_ROWS_FILE, PARLIAMENT_LESSONS_FILE):
@@ -128,8 +304,14 @@ def _parliament_sums() -> Sums:
 
 _parliament: list[Bank] = []
 _parliament_ids: dict[str, int] = {}
-_all_banks: list[dict[str, Bank]] = []
-_all_banks_ids: dict[str, int] = {}
+_loaded: dict[str, tuple[dict[str, Bank], dict[str, int]]] = (
+    {}
+)  # language -> (its banks by name, the letters of them all)
+
+
+def forget() -> None:
+    """The banks are read from the disk again the next time they are needed (one was added or removed)."""
+    _loaded.clear()
 
 
 def bank() -> Bank:
@@ -137,210 +319,250 @@ def bank() -> Bank:
     if _parliament:
         _use_letters(_parliament_ids)
         return _parliament[0]
-    kept = _load(BANK_FILE)
-    if kept:
-        _use_letters(kept["lid"])
-        _parliament_ids.update(kept["lid"])
-        _parliament.append(Bank(*kept["bank"]))
-        return _parliament[0]
-    if not (os.path.isfile(PARLIAMENT_ROWS_FILE) and os.path.isfile(PARLIAMENT_LESSONS_FILE)):
-        raise EtalonError(
-            f"neither the bank ({BANK_FILE}) nor what it is made of "
-            f"(sound_bank10.npy, lessons10.pkl) is in {DATA_DIR}"
-        )
-    _use_letters({"#": 0})
-    made = _parliament_sums().bank()
-    _save(BANK_FILE, {"bank": tuple(made)})
-    _parliament_ids.update(LETTER_IDS)
+    if os.path.isfile(BANK_FILE) and BANK_FILE.endswith(EXTENSION):
+        made, letters, _ = read_bank_file(BANK_FILE)
+    else:
+        kept = read_old_pickle(BANK_FILE)
+        made, letters = (Bank(*kept["bank"]), dict(kept["lid"])) if kept else (None, {})
+    if made is None:
+        if not (os.path.isfile(PARLIAMENT_ROWS_FILE) and os.path.isfile(PARLIAMENT_LESSONS_FILE)):
+            raise EtalonError(
+                f"neither the bank ({BANK_FILE}) nor what it is made of "
+                f"(sound_bank10.npy, lessons10.pkl) is in {DATA_DIR}"
+            )
+        _use_letters({"#": 0})
+        made = _parliament_sums().bank()
+        letters = dict(LETTER_IDS)
+        if BANK_FILE.endswith(EXTENSION):
+            write_bank_file(
+                BANK_FILE, made, letters, {**_PARLIAMENT_CARD, "made": time.strftime("%Y-%m-%d %H:%M")}
+            )
+        else:
+            _save_pickle(BANK_FILE, {"bank": tuple(made)})
+    _use_letters(letters)
+    _parliament_ids.clear()
+    _parliament_ids.update(letters)
     _parliament.append(made)
     return made
 
 
+# ------------------------------------------------------------------------------------------------
+# the banks of a language, ready for use
+# ------------------------------------------------------------------------------------------------
+def banks_of(code: str) -> dict[str, Bank]:
+    """Every bank that can be used for a language, by name, its first bank first; and the letters of
+    them all become the letters in use. For the languages that come with the package: the
+    parliament's, then any made beside it."""
+    language = family(code)
+    if language not in _loaded:
+        records = [record for record in _records() if record.language == language]
+        left_out = _in_use(records)
+        found: dict[str, Bank] = {}
+        ids: dict[str, int] = {}
+        if language == SERBIAN:
+            found[PARLIAMENT] = bank()  # made, if it is not there yet
+            ids = dict(LETTER_IDS)
+        ordered = sorted(records, key=lambda r: (r.kind == "more", r.made, r.name))
+        for record in ordered:
+            if record.name in found or left_out.get(record.name, "?"):
+                continue
+            made, letters = _read(record)
+            found[record.name] = made
+            ids.update(letters)
+        if not found:
+            raise EtalonError(
+                f"there is no bank for the language '{language}'. Make one from speech of that language "
+                f"with known letter times:  etalon bank OWNER/NAME --lang {language} "
+                "--audio_column audio --letters_column letters      (the banks there are:  etalon banks)"
+            )
+        _loaded[language] = (found, ids)
+    found, ids = _loaded[language]
+    _use_letters(ids)
+    return found
+
+
 def banks() -> dict[str, Bank]:
-    """Every Serbian bank there is: 'parliament', and any others kept beside it in `MORE_BANKS_FILE`."""
-    if not _all_banks:
-        found = {PARLIAMENT: bank()}
-        kept = _load(MORE_BANKS_FILE)
-        # the other banks may only be used if they number the parliament's letters the same way
-        if kept and all(kept["lid"].get(letter) == number for letter, number in LETTER_IDS.items()):
-            LETTER_IDS.update(kept["lid"])
-            found.update({name: Bank(*b) for name, b in kept["banks"].items()})
-        _all_banks.append(found)
-        _all_banks_ids.clear()
-        _all_banks_ids.update(LETTER_IDS)
-    _use_letters(_all_banks_ids)
-    return _all_banks[0]
+    """Every bank for Serbian and its kin: 'parliament', and any made beside it."""
+    return banks_of(SERBIAN)
+
+
+def load_language_bank(code: str) -> Bank:
+    """The first bank of a language, and the letters of its banks become the letters in use."""
+    return next(iter(banks_of(code).values()))
 
 
 # ------------------------------------------------------------------------------------------------
-# the bank of a language, made by the user
+# keeping a bank
 # ------------------------------------------------------------------------------------------------
-def check_code(code: str) -> str:
-    """The code a new language may be called by, in lower case - or an error that says why not.
-
-    A code is a short name: a letter, then letters, digits, - or _ (16 characters at most). It
-    becomes part of a file name, so nothing else is let through. The languages that come with the
-    package keep their codes: a bank made under one of them would never be used.
-    """
-    code = str(code or "").strip().lower()
-    if code in BUILT_IN_LANGUAGES:
-        raise EtalonError(
-            f"'{code}' comes with Etalon ({', '.join(BUILT_IN_LANGUAGES)} are laid with the bank of the "
-            "parliament), so a bank made under that code would never be used. Give the new bank a code of "
-            "its own, e.g. sl"
-        )
-    if code == PARLIAMENT:
-        raise EtalonError(
-            f"'{PARLIAMENT}' is the name of the bank that comes with Etalon; choose another code"
-        )
-    if not _CODE.fullmatch(code):
-        raise EtalonError(
-            f"'{code}' cannot be the code of a language: a code is a short name such as sl or pl-radio "
-            "(a letter first, then letters, digits, - or _; 16 characters at most)"
-        )
-    return code
+def bank_file(name: str) -> str:
+    """The file of the bank of this name if there is one, else ''."""
+    for record in _records():
+        if record.name == name:
+            return record.path
+    return ""
 
 
-def _folders() -> list[str]:
-    """Where a language's bank is looked for, in this order (the user's folder first)."""
-    out = []
-    for folder in (USER_DIR, os.path.join(DATA_DIR, "slaganje"), DATA_DIR):
-        if folder not in out:
-            out.append(folder)
-    return out
+def bank_of_language_exists(code: str) -> str:
+    """The file of the bank called `code` if there is one, else '' (the name of 0.1.3 for `bank_file`)."""
+    return bank_file(str(code or "").strip().lower())
 
 
 def language_bank_file(code: str) -> str:
     """Where the bank of a language is kept, or would be written."""
-    name = f"bank_{code}.pkl"
-    for folder in _folders():
-        if os.path.isfile(os.path.join(folder, name)):
-            return os.path.join(folder, name)
-    return os.path.join(USER_DIR, name)
+    return bank_file(code) or os.path.join(USER_DIR, code + EXTENSION)
 
 
-def bank_of_language_exists(code: str) -> str:
-    """The file of the bank of a language if there is one, else ''."""
-    path = language_bank_file(code)
-    return path if os.path.isfile(path) else ""
-
-
-def save_language_bank(code: str, made: Bank, info: dict | None = None, overwrite: bool = False) -> str:
-    """Keep a bank made for a language, with the numbers of its letters and what is known of it.
-
-    A bank that is already there is not replaced unless `overwrite` says so; when it is, the old
-    one is kept beside the new one as bank_<code>.pkl.bak (one step back, no more).
-    """
-    code = check_code(code)
-    path = os.path.join(USER_DIR, f"bank_{code}.pkl")
-    there = bank_of_language_exists(code)
-    if there and not overwrite:
+def _make_room(name: str, overwrite: bool) -> str:
+    """The path NAME.etalon in the user's folder, free to be written: a bank of that name that is
+    there is an error, or - with `overwrite` - is put aside as .bak (taken out of the shared file
+    of old banks, if that is where it was)."""
+    path = os.path.join(USER_DIR, name + EXTENSION)
+    there = next((record for record in _records() if record.name == name), None)
+    if there is not None and not overwrite:
         raise EtalonError(
-            f"there is a bank for '{code}' already ({there}, written {_written(there)}). To replace it, "
-            "say so: --overwrite (the old one is then kept as a .bak file). To keep both, give the new "
-            "one another code"
+            f"there is a bank called '{name}' already ({there.path}, made {there.made}). To replace it, say so: "
+            "--overwrite (the old one is then kept as a .bak file). To keep both, give the new one another "
+            "name - a bank that changes gets a new number: youtube-v1, youtube-v2 ..."
         )
-    if os.path.isfile(path):
-        os.replace(path, path + ".bak")
-    _save(path, {"bank": tuple(made), "info": dict(info or {})})
+    if there is not None:
+        if there.path == MORE_BANKS_FILE:
+            _take_out_of_shared_file(name)
+        else:
+            os.replace(there.path, there.path + ".bak")
     return path
 
 
-def load_language_bank(code: str) -> Bank:
-    """The bank of a language, and its letters become the letters in use."""
-    path = language_bank_file(code)
-    kept = _load(path)
-    if not kept:
-        raise EtalonError(
-            f"there is no bank for the language '{code}' ({path}). Make one from speech of that language "
-            f"with known letter times:  etalon bank OWNER/NAME --lang {code} "
-            "--audio_column audio --letters_column letters      (the banks there are:  etalon banks)"
-        )
-    _use_letters(kept["lid"])
-    return Bank(*kept["bank"])
+def save_bank(name: str, made: Bank, language: str, info: dict | None = None, overwrite: bool = False) -> str:
+    """Keep a bank as NAME.etalon in the user's folder, with the numbers of its letters (the ones in
+    use now) and what is known of it. Returns the file.
 
-
-# ------------------------------------------------------------------------------------------------
-# every bank on this disk: listing and removing
-# ------------------------------------------------------------------------------------------------
-def _info_of(
-    name: str, kind: str, languages: str, path: str, kept: dict, made: tuple, removable: bool
-) -> BankInfo:
-    backup = path + ".bak" if os.path.isfile(path + ".bak") else ""
-    return BankInfo(
-        name, kind, languages, path, _written(path), int(made[4]), _alphabet(kept.get("lid", {})),
-        dict(kept.get("info") or {}), removable, backup,
-    )  # fmt: skip
-
-
-def list_banks() -> list[BankInfo]:
-    """Every bank on this disk: the parliament's, the other Serbian ones, and the languages' own.
-
-    Nothing is changed by looking: the letters in use stay as they were.
+    A bank that is already there is not replaced unless `overwrite` says so; when it is, the old one
+    is kept beside the new one as a .bak file (one step back, no more).
     """
-    before = dict(LETTER_IDS)
-    found: list[BankInfo] = []
-    shared = ", ".join(BUILT_IN_LANGUAGES)
-    try:
-        kept = _load(BANK_FILE)
-        if kept:
-            found.append(_info_of(PARLIAMENT, "built in", shared, BANK_FILE, kept, kept["bank"], False))
-        more = _load(MORE_BANKS_FILE)
-        if more:
-            for name, made in more.get("banks", {}).items():
-                entry = {"lid": more.get("lid", {}), "info": (more.get("info") or {}).get(name)}
-                found.append(_info_of(name, "more", shared, MORE_BANKS_FILE, entry, made, True))
-        seen = {PARLIAMENT}
-        for folder in _folders():
-            for path in sorted(glob.glob(os.path.join(folder, "bank_*.pkl"))):
-                code = os.path.basename(path)[len("bank_") : -len(".pkl")]
-                if code in seen or code in BUILT_IN_LANGUAGES or not _CODE.fullmatch(code):
-                    continue  # a file that Etalon would never read as the bank of a language
-                kept = _load(path)
-                if kept and "bank" in kept:
-                    seen.add(code)
-                    found.append(_info_of(code, "language", code, path, kept, kept["bank"], True))
-    finally:
-        _use_letters(before)
-    return found
+    name = check_name(name)
+    path = _make_room(name, overwrite)
+    card = {
+        "name": name,
+        "language": family(language),
+        "made": time.strftime("%Y-%m-%d %H:%M"),
+        **dict(info or {}),
+    }
+    write_bank_file(path, made, dict(LETTER_IDS), card)
+    forget()
+    return path
+
+
+def save_language_bank(code: str, made: Bank, info: dict | None = None, overwrite: bool = False) -> str:
+    """Keep the bank a language is named by (the bank 'sl' of the language sl)."""
+    return save_bank(code, made, code, info, overwrite)
+
+
+def import_bank(source: str, overwrite: bool = False) -> str:
+    """Take a .etalon file from anywhere into the user's folder, under the name its card gives.
+
+    The file is read in full first: a file that is no bank, was written with other settings, or
+    does not give its own SHA-256 is refused and nothing is kept.
+    """
+    _, _, card = read_bank_file(source)
+    name = check_name(card.get("name") or os.path.basename(source)[: -len(EXTENSION)])
+    path = _make_room(name, overwrite)
+    os.makedirs(USER_DIR, exist_ok=True)
+    shutil.copyfile(source, path + ".tmp")
+    os.replace(path + ".tmp", path)
+    forget()
+    return path
+
+
+def convert_bank(name: str) -> str:
+    """A bank kept in a file of the old kind (a pickle) is written again as NAME.etalon; the old
+    file is kept as .bak. Returns the new file."""
+    name = str(name or "").strip().lower()
+    record = next((r for r in _records() if r.name == name), None)
+    if record is None:
+        raise EtalonError(f"there is no bank called '{name}' on this disk (the names:  etalon banks)")
+    if record.kind == "built in":
+        raise EtalonError("the bank of the parliament comes with Etalon as it is")
+    if record.file_format == "etalon":
+        raise EtalonError(f"'{name}' is a .etalon file already ({record.path})")
+    made, letters = _read(record)
+    path = os.path.join(USER_DIR, name + EXTENSION)
+    card = {"name": name, "language": record.language, "made": record.made, **record.card}
+    write_bank_file(path, made, letters, card)
+    if record.path == MORE_BANKS_FILE:
+        _take_out_of_shared_file(name)
+    else:
+        os.replace(record.path, record.path + ".bak")
+    forget()
+    return path
+
+
+# ------------------------------------------------------------------------------------------------
+# listing and removing
+# ------------------------------------------------------------------------------------------------
+def list_banks() -> list[BankInfo]:
+    """Every bank on this disk: the parliament's first, then the others.
+
+    The files are only looked at: nothing that is in use (the letters, the banks in memory) is
+    touched, so this may be called while something is being laid.
+    """
+    records = _records()
+    left_out = _in_use(records)
+    out = []
+    for record in records:
+        backup = (
+            record.path + ".bak" if record.kind != "built in" and os.path.isfile(record.path + ".bak") else ""
+        )
+        out.append(
+            BankInfo(
+                record.name, record.kind, _in_words(record.language), record.path, record.made, record.etalons,
+                _alphabet(record.letters), dict(record.card), record.kind != "built in", backup, record.language,
+                record.file_format, not left_out.get(record.name, ""), left_out.get(record.name, ""),
+            )  # fmt: skip
+        )
+    return out
+
+
+def _take_out_of_shared_file(name: str) -> None:
+    """One of several old banks kept in one file is taken out of it; the file as it was is kept as .bak."""
+    with open(MORE_BANKS_FILE, "rb") as handle:
+        kept = pickle.load(handle)
+    with open(MORE_BANKS_FILE + ".bak", "wb") as handle:
+        pickle.dump(kept, handle, protocol=4)
+    kept["banks"] = {other: made for other, made in kept["banks"].items() if other != name}
+    if kept["banks"]:
+        tmp = MORE_BANKS_FILE + ".tmp"
+        with open(tmp, "wb") as handle:
+            pickle.dump(kept, handle, protocol=4)
+        os.replace(tmp, MORE_BANKS_FILE)
+    else:
+        os.remove(MORE_BANKS_FILE)
 
 
 def remove_bank(name: str) -> str:
     """Remove a bank from this disk; returns the file it was in.
 
-    A language's own bank: its file is deleted (and the .bak kept beside it, if any). One of the
-    other Serbian banks: it is taken out of the file they share; the file as it was is kept as
-    .bak. The bank that comes with the package cannot be removed.
+    Its file is deleted (and the .bak kept beside it, if any). An old bank that shares its file
+    with others is taken out of that file, and the file as it was is kept as .bak. The bank that
+    comes with the package cannot be removed.
     """
-    name = str(name or "").strip()
-    known = {entry.name: entry for entry in list_banks()}
+    name = str(name or "").strip().lower()
     if name == PARLIAMENT or name in BUILT_IN_LANGUAGES:
         raise EtalonError(
             f"the bank of the parliament comes with Etalon and is what {', '.join(BUILT_IN_LANGUAGES)} are laid "
             "with: it cannot be removed"
         )
-    if name not in known:
-        others = ", ".join(entry.name for entry in known.values() if entry.removable) or "none"
+    records = _records()
+    record = next((r for r in records if r.name == name), None)
+    if record is None:
+        others = ", ".join(r.name for r in records if r.kind != "built in") or "none"
         raise EtalonError(
             f"there is no bank called '{name}' on this disk. The banks that can be removed: {others}"
         )
-    entry = known[name]
-    if entry.kind == "language":
-        os.remove(entry.path)
-        if entry.backup:
-            os.remove(entry.backup)
-        return entry.path
-    with open(entry.path, "rb") as handle:  # one of several banks kept in one file
-        kept = pickle.load(handle)
-    with open(entry.path + ".bak", "wb") as handle:
-        pickle.dump(kept, handle, protocol=4)
-    kept["banks"] = {other: made for other, made in kept["banks"].items() if other != name}
-    if kept["banks"]:
-        tmp = entry.path + ".tmp"
-        with open(tmp, "wb") as handle:
-            pickle.dump(kept, handle, protocol=4)
-        os.replace(tmp, entry.path)
+    if record.path == MORE_BANKS_FILE:
+        _take_out_of_shared_file(name)
     else:
-        os.remove(entry.path)
-    _all_banks.clear()  # the next laying reads the banks again
-    return entry.path
+        os.remove(record.path)
+        if os.path.isfile(record.path + ".bak"):
+            os.remove(record.path + ".bak")
+    forget()
+    return record.path

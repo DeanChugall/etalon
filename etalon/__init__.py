@@ -31,10 +31,21 @@ A whole dataset - every row a sound and its text (Hugging Face, read as a stream
     --html 20 also writes preview.html: the first 20 rows to HEAR, the word that sounds is lit.
     --push sends them to a repository that is made PRIVATE. Needs: pip install "cawn-etalon[hf]"
 
-The banks of sounds on this computer:
+The banks of sounds. A bank is one file, NAME.etalon: a zip archive of numbers and a card, with no
+code in it. A bank that changes gets a new name (youtube-v1, youtube-v2), so a name always means
+the same bank.
 
-    etalon banks                                     every bank: its name, what it is for, how it was made, its file
+    etalon banks                                     every bank on this computer: what it is for, how it was made, its file
     etalon banks remove NAME                         take a bank you made away (the one that comes with Etalon stays)
+    etalon bank OWNER/NAME --lang sr --name youtube-v1 --audio_column audio --letters_column letters
+                                                     ONE MORE bank for a language that has one, under its own name
+    etalon recording.wav text.txt --bank youtube-v1  lay with that bank (without --bank every bank of the language
+                                                     is tried on the start, and the best fit is taken)
+
+    A store of banks on Hugging Face - a model repository, made PRIVATE (pip install "cawn-etalon[hf]"):
+    etalon banks push NAME --repo OWNER/NAME         send a bank to the store
+    etalon banks pull NAME --repo OWNER/NAME         fetch one from it (checked against its own SHA-256)
+    etalon banks --repo OWNER/NAME                   what the store holds
 
 Any sound ffmpeg can read (a plain 16 kHz mono .wav needs no ffmpeg). The text may be Cyrillic or
 Latin; numbers written in digits are read out.
@@ -53,14 +64,18 @@ Python
     # pieces already cut, each with its own text:
     etalon.align_all([{"x": samples, "lay": ["its", "words"]}, ...])
 
-    etalon.list_banks()        # every bank on this computer (name, kind, languages, path, made, info ...)
+    etalon.list_banks()        # every bank on this computer (name, kind, language, path, made, info, usable ...)
     etalon.remove_bank("sl")   # a bank you made; the one that comes with Etalon cannot be removed
+    etalon.push_bank("youtube-v1", "OWNER/NAME")     # to a store on Hugging Face (made private)
+    etalon.pull_bank("youtube-v1", "OWNER/NAME")     # from it
+    etalon.read_bank_file("youtube-v1.etalon")       # -> (the bank, the numbers of its letters, its card)
 
 The code, by what it does
 -------------------------
     audio/      the sound: reading it, and its rows of 26 bands every 10 ms
     text/       the text: words to the letters that are said, numbers, languages
-    soundbank/  the banks of sounds: what a bank is, and the bank files (list, keep, remove)
+    soundbank/  the banks of sounds: what a bank is, its file (NAME.etalon), the banks on this
+                disk (list, keep, remove), and a store of banks on Hugging Face (push, pull)
     laying/     laying a text over its sound: the path, the slide, pieces and whole recordings
     output/     what is written out: subtitles, json, tsv, TextGrid, pages to hear
     dataset/    a whole dataset: laying its rows, making and checking the bank of a language
@@ -93,11 +108,13 @@ another language, if its words are said the way they are written: make its bank 
     that has the times of its letters (from another aligner), then use it by its code:
 
         etalon bank OWNER/NAME --lang sl --audio_column audio --letters_column letters
-               [--speaker_column speaker] [--overwrite]
+               [--speaker_column speaker] [--licence "CC BY 4.0"] [--overwrite]
         etalon recording.wav text.txt --lang sl
 
-    The code may not be one that comes with Etalon (sr, hr, bs, me). A bank that is there already
-    is replaced only with --overwrite, and the old one is then kept beside it as a .bak file.
+    The code may not be one that comes with Etalon (sr, hr, bs, me) - unless the bank gets a name
+    of its own (--lang sr --name youtube-v1): that makes one more bank for those languages. A bank
+    that is there already is replaced only with --overwrite, and the old one is then kept beside
+    it as a .bak file.
     When the bank is made it is tried on rows that were kept out of it: how many letter starts
     it finds within 50 ms of the dataset's own times. That says whether the bank was made from
     sound data - not how right the dataset's times are.
@@ -152,10 +169,27 @@ from .laying import (
     text_fit,
 )
 from .output import save, subtitle_lines
-from .soundbank import LETTER_IDS, Bank, BankInfo, Sums, bank, banks, list_banks, make_bank, remove_bank
+from .soundbank import (
+    LETTER_IDS,
+    Bank,
+    BankInfo,
+    Sums,
+    bank,
+    banks,
+    convert_bank,
+    import_bank,
+    list_banks,
+    make_bank,
+    pull_bank,
+    push_bank,
+    read_bank_file,
+    remove_bank,
+    repo_banks,
+    save_bank,
+)
 from .text import BUILT_IN as LANGUAGES, language, letters_of, number, read_text, said, use_language
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 __all__ = [
     "align",
@@ -168,6 +202,13 @@ __all__ = [
     "banks",
     "list_banks",
     "remove_bank",
+    "save_bank",
+    "import_bank",
+    "convert_bank",
+    "read_bank_file",
+    "push_bank",
+    "pull_bank",
+    "repo_banks",
     "BankInfo",
     "make_bank",
     "Bank",

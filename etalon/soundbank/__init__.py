@@ -1,18 +1,28 @@
-"""The banks of sounds: what a bank is and how one is made (model.py), and where the banks lie on
-the disk - reading, keeping, listing and removing them (files.py)."""
+"""The banks of sounds: what a bank is and how one is made (model.py), the file a bank is kept in
+(format.py: NAME.etalon), the banks on this disk - finding, keeping, listing, removing (files.py),
+and a store of banks on Hugging Face they are sent to and fetched from (repo.py)."""
 
 from .files import (
     BankInfo,
     bank,
+    bank_file,
     bank_of_language_exists,
     banks,
+    banks_of,
     check_code,
+    check_name,
+    convert_bank,
+    family,
+    forget,
+    import_bank,
     language_bank_file,
     list_banks,
     load_language_bank,
     remove_bank,
+    save_bank,
     save_language_bank,
 )
+from .format import EXTENSION, FORMAT, fingerprint, read_bank_file, read_card, write_bank_file
 from .model import (
     LETTER_IDS,
     Bank,
@@ -26,19 +36,30 @@ from .model import (
     make_sums,
     timed_letters,
 )
+from .repo import pull_bank, push_bank, repo_banks
 
 __all__ = [
     "Bank",
     "BankInfo",
+    "EXTENSION",
+    "FORMAT",
     "LETTER_IDS",
     "Sums",
     "TimedLetter",
     "bank",
+    "bank_file",
     "bank_of_language_exists",
     "banks",
+    "banks_of",
     "check_code",
+    "check_name",
     "class_of_every_row",
+    "convert_bank",
+    "family",
+    "fingerprint",
     "fit_of_known_times",
+    "forget",
+    "import_bank",
     "is_held_out_speaker",
     "language_bank_file",
     "letter_id",
@@ -46,7 +67,14 @@ __all__ = [
     "load_language_bank",
     "make_bank",
     "make_sums",
+    "pull_bank",
+    "push_bank",
+    "read_bank_file",
+    "read_card",
     "remove_bank",
+    "repo_banks",
+    "save_bank",
     "save_language_bank",
     "timed_letters",
+    "write_bank_file",
 ]

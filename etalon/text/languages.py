@@ -23,7 +23,7 @@ from typing import NamedTuple
 from ..config import BUILT_IN_LANGUAGES
 
 from . import numbers
-from ..soundbank import LETTER_IDS, Bank, banks as serbian_banks, load_language_bank
+from ..soundbank import LETTER_IDS, Bank, banks as serbian_banks, banks_of
 
 DEFAULT_LANGUAGE = "sr"
 _SOUTH_SLAVIC_LETTERS = "a-zčćžšđ"
@@ -66,10 +66,10 @@ def use_language(code: str | None = None) -> dict[str, Bank]:
     if code in BUILT_IN:
         _current[0] = BUILT_IN[code]
         return serbian_banks()
-    own = load_language_bank(code)  # sets the letters of that bank
+    own = banks_of(code)  # its own bank first, then any made beside it; sets the letters of them all
     alphabet = "".join(re.escape(letter) for letter in LETTER_IDS if letter != "#")
     _current[0] = Language(code, code, alphabet, _number_reader(code), False)
-    return {code: own}
+    return own
 
 
 def _number_reader(code: str) -> numbers.NumberReader | None:

@@ -1,6 +1,10 @@
-"""Make the bank of sounds of a language from a dataset that has the times of its letters.
+"""Make a bank of sounds from a dataset that has the times of its letters.
 
     etalon bank OWNER/NAME --lang sl --audio_column audio --letters_column letters [--speaker_column speaker]
+        the bank of a NEW language: it is called by the code of the language (sl)
+
+    etalon bank OWNER/NAME --lang sr --name youtube-v1 --audio_column audio --letters_column letters
+        ONE MORE bank for a language that has a bank (here: beside the parliament's), under a name of its own
 
 What can go wrong is looked for BEFORE the long work, and said plainly:
   - the code is one that comes with Etalon (sr, hr, bs, me), or is no code at all;
@@ -21,12 +25,15 @@ from ..config import SAMPLE_RATE, SLIDES
 from ..errors import EtalonError
 from ..soundbank import (
     LETTER_IDS,
+    Bank,
     Sums,
     TimedLetter,
-    bank_of_language_exists,
-    check_code,
+    bank_file,
+    banks_of,
+    check_name,
+    family,
     fit_of_known_times,
-    save_language_bank,
+    save_bank,
 )
 from ..text.words import letters_of_any_language
 from .bank_check import check_bank, check_in_words
@@ -120,6 +127,20 @@ def _speech_with_letters(
         )
 
 
+def names_of_a_new_bank(lang: str, name: str | None = None) -> tuple[str, str]:
+    """(the name of the bank, the language it is kept under) for what was asked - or an error.
+
+    Without a name the bank is the language's own and is called by its code, which must be a new
+    one. With a name it is one more bank for a language, which may be one that comes with Etalon.
+    """
+    language = family(lang)
+    if not name or str(name).strip().lower() == language:
+        return check_name(lang), check_name(lang)  # says why not, for sr, hr, bs, me
+    if not language:
+        raise EtalonError("say which language the bank is for:  --lang sr")
+    return check_name(name), language
+
+
 def make_language_bank(
     source: str,
     lang: str,
@@ -129,91 +150,96 @@ def make_language_bank(
     hours: float = 8.0,
     speaker_column: str | None = None,
     overwrite: bool = False,
+    name: str | None = None,
+    licence: str | None = None,
 ) -> str:
-    """Make the bank of sounds of a language from a dataset that has the times of its letters.
+    """Make a bank of sounds from a dataset that has the times of its letters.
 
     Every row needs its sound and, in `letters_column`, a list of {letter, start, end} (seconds
     from the start of the row). Such a dataset comes from another aligner, once; from then on
     Etalon lays that language itself. `hours` of speech are read (8 are enough: 8 and 32 hours gave
     the same bank for Serbian).
 
-    `lang` is the code the language will be called by. It may not be one that comes with Etalon
-    (sr, hr, bs, me). If a bank of that code is there already, nothing is read and an error says
-    so - unless `overwrite`: then the old bank is kept as a .bak file beside the new one.
-
-    The bank is made in two rounds, as the Serbian one was:
+    WITHOUT `name` the bank is the first one of a new language and is called by `lang`, which may
+    not be a code that comes with Etalon (sr, hr, bs, me). It is made in two rounds, as the
+    Serbian one was:
       1. a first bank with every speaker in the plain slide 1.00;
       2. with `speaker_column`: that bank finds the slide of every speaker (the one in which his
          rows fit their letters best), and the bank is made again with everybody slid to the
          standard voice. Without a speaker column only round 1 is done, and the bank is blunter.
 
-    One row in 20 (200 at most) is kept out of the bank; when it is made, it is tried on them
-    (see bank_check.py) and the result is printed and kept with the bank.
+    WITH `name` it is ONE MORE bank for a language that has a bank already - `lang` may then be
+    sr (hr, bs, me are the same family). It is made in one round: the first bank of the language
+    finds the slide of every speaker (or, with no speaker column, of every row). It numbers the
+    letters as the banks of that language on this disk do, so that it can be used beside them.
 
-    Returns the file the bank was written to.
+    If a bank of that name is there already, nothing is read and an error says so - unless
+    `overwrite`: then the old bank is kept as a .bak file beside the new one. A bank that changes
+    is better given a new name (youtube-v1, youtube-v2): then both can be compared and kept.
+
+    One row in 20 (200 at most) is kept out of the bank; when it is made, it is tried on them
+    (see bank_check.py) and the result is printed and kept in the card of the bank. `licence` is
+    written into the card as it is given (the licence of the speech the bank was made from).
+
+    Returns the file the bank was written to (NAME.etalon).
     """
-    lang = check_code(lang)
-    there = bank_of_language_exists(lang)
+    name, language = names_of_a_new_bank(lang, name)
+    one_more = name != language
+    there = bank_file(name)
     if there and not overwrite:
         raise EtalonError(
-            f"there is a bank for '{lang}' already ({there}). Nothing was read. To replace it, say so: "
-            "--overwrite (the old one is then kept as a .bak file). To keep both, give the new one another code"
+            f"there is a bank called '{name}' already ({there}). Nothing was read. To replace it, say so: "
+            "--overwrite (the old one is then kept as a .bak file). To keep both, give the new one another "
+            "name (youtube-v1, youtube-v2 ...)"
         )
     if not hours or hours <= 0:
         raise EtalonError("the hours of speech to read must be more than 0")
 
     plain_slide = SLIDES.index(1.0)
+    guide: Bank | None = None
+    beside = ""
+    if one_more:
+        try:
+            known = banks_of(
+                language
+            )  # and its letters become the letters in use: the new bank numbers them the same
+        except EtalonError:
+            raise EtalonError(
+                f"'{language}' has no bank yet, so there is nothing to make '{name}' beside. Make its own bank "
+                f"first:  etalon bank ... --lang {language}   (without --name)"
+            ) from None
+        beside, guide = next(iter(known.items()))
     files, opener = _parquet_files(source, split)
-    LETTER_IDS.clear()
-    LETTER_IDS["#"] = 0
+    if not one_more:
+        LETTER_IDS.clear()
+        LETTER_IDS["#"] = 0
     aside: dict[int, tuple[np.ndarray, list[TimedLetter]]] = (
         {}
     )  # the rows kept out of the bank, by their number
+    passed_over: list[int] = []
+    counted = {"seconds": 0.0, "rows": 0}
+    picked: dict[str, int] = {}  # the slide of every speaker
+    row_slides = np.zeros(len(SLIDES), int)  # with no speaker column: the slides the rows took
 
     def is_aside(number: int) -> bool:
         return number % _ASIDE_EVERY == _ASIDE_EVERY - 1 and number // _ASIDE_EVERY < _ASIDE_AT_MOST
 
-    sums = Sums()
-    seconds = 0.0
-    n_rows = 0
-    passed_over: list[int] = []
-    for number, samples, timed, _ in _speech_with_letters(
-        files,
-        opener,
-        audio_column,
-        letters_column,
-        None,
-        hours,
-        f"the bank of '{lang}', round 1",
-        passed_over,
-    ):
-        seconds += len(samples) / SAMPLE_RATE
-        n_rows += 1
-        if is_aside(number):
-            aside[number] = (samples, timed)
-            continue
-        sums.add(rows(samples, plain_slide), timed)
-    if seconds < MIN_MINUTES * 60:
-        raise EtalonError(
-            f"only {seconds / 60:.0f} minutes of speech with letter times were read; a bank needs at least "
-            f"{MIN_MINUTES} (and is better with hours)"
+    def slides_fit(with_bank: Bank, samples: np.ndarray, timed: list[TimedLetter]) -> np.ndarray:
+        spectrum = power(samples)
+        return np.array(
+            [fit_of_known_times(with_bank, rows_from_power(spectrum, k), timed) for k in range(len(SLIDES))]
         )
-    made = sums.bank()
 
-    picked: dict[str, int] = {}
-    if speaker_column:
-        first_bank = made
+    def guided_pass(with_bank: Bank, label: str, first: bool) -> Sums:
+        """Every row slid to the standard voice, its slide found with `with_bank`: the slide of its
+        speaker (on his first rows), or - with no speaker column - its own."""
         sums = Sums()
         waiting: dict[str, list] = {}  # the first rows of a speaker, until his slide is found
 
         def find_slide(speaker: str) -> None:
             total = np.zeros(len(SLIDES))
             for samples, timed in waiting[speaker]:
-                spectrum = power(samples)
-                total += [
-                    fit_of_known_times(first_bank, rows_from_power(spectrum, k), timed)
-                    for k in range(len(SLIDES))
-                ]
+                total += slides_fit(with_bank, samples, timed)
             picked[speaker] = int(np.argmax(total))
             for samples, timed in waiting.pop(speaker):
                 sums.add(rows(samples, picked[speaker]), timed)
@@ -225,9 +251,20 @@ def make_language_bank(
             letters_column,
             speaker_column,
             hours,
-            f"the bank of '{lang}', round 2",
+            label,
+            passed_over if first else None,
         ):
+            if first:
+                counted["seconds"] += len(samples) / SAMPLE_RATE
+                counted["rows"] += 1
             if is_aside(number):
+                if first:
+                    aside[number] = (samples, timed)
+                continue
+            if not speaker_column:
+                k = int(np.argmax(slides_fit(with_bank, samples, timed)))
+                row_slides[k] += 1
+                sums.add(rows(samples, k), timed)
                 continue
             speaker = str(speaker)
             if speaker in picked:
@@ -238,30 +275,79 @@ def make_language_bank(
                 find_slide(speaker)
         for speaker in list(waiting):
             find_slide(speaker)
-        made = sums.bank()
+        return sums
 
+    def enough() -> None:
+        if counted["seconds"] < MIN_MINUTES * 60:
+            raise EtalonError(
+                f"only {counted['seconds'] / 60:.0f} minutes of speech with letter times were read; a bank needs at "
+                f"least {MIN_MINUTES} (and is better with hours)"
+            )
+
+    if one_more:
+        sums = guided_pass(guide, f"the bank '{name}', beside '{beside}'", True)
+        enough()
+        made = sums.bank()
+        rounds = 1
+    else:
+        sums = Sums()
+        for number, samples, timed, _ in _speech_with_letters(
+            files,
+            opener,
+            audio_column,
+            letters_column,
+            None,
+            hours,
+            f"the bank of '{name}', round 1",
+            passed_over,
+        ):
+            counted["seconds"] += len(samples) / SAMPLE_RATE
+            counted["rows"] += 1
+            if is_aside(number):
+                aside[number] = (samples, timed)
+                continue
+            sums.add(rows(samples, plain_slide), timed)
+        enough()
+        made = sums.bank()
+        rounds = 1
+        if speaker_column:
+            made = guided_pass(made, f"the bank of '{name}', round 2", False).bank()
+            rounds = 2
+
+    seconds, n_rows = counted["seconds"], counted["rows"]
     check = check_bank(made, list(aside.values()))
     info = {
-        "made": time.strftime("%Y-%m-%d %H:%M"),
         "source": str(source),
+        "licence": str(licence).strip() if licence else "",
         "hours": round(seconds / 3600, 2),
         "rows": n_rows,
         "passed_over": len(passed_over),
         "speakers": len(picked) if picked else None,
-        "rounds": 2 if picked else 1,
+        "rounds": rounds,
+        "beside": beside,
         "check": check,
     }
-    path = save_language_bank(lang, made, info, overwrite)
+    path = save_bank(name, made, language, info, overwrite)
     alphabet = " ".join(letter for letter in LETTER_IDS if letter != "#")
     if picked:
         counts = np.bincount(list(picked.values()), minlength=len(SLIDES))
         slides = f"\n   the slides of its {len(picked)} speakers: " + "  ".join(
             f"{SLIDES[k]:.2f}: {int(n)}" for k, n in enumerate(counts)
         )
+    elif one_more:
+        slides = (
+            "\n   the slides its rows took (no --speaker_column was given, so every row found its own): "
+            + "  ".join(f"{SLIDES[k]:.2f}: {int(n)}" for k, n in enumerate(row_slides))
+        )
     else:
         slides = "\n   made in one round, every speaker in the plain slide (no --speaker_column was given)"
+    what = (
+        f"the bank '{name}', one more for {language} beside '{beside}'"
+        if one_more
+        else f"the bank of '{name}'"
+    )
     print(
-        f"   the bank of '{lang}': {seconds / 3600:.1f} hours, {made.n_etalons} etalons | its letters: {alphabet}"
+        f"   {what}: {seconds / 3600:.1f} hours, {made.n_etalons} etalons | its letters: {alphabet}"
         f"{slides}\n   THE CHECK: {check_in_words(check)}",
         flush=True,
     )
@@ -274,11 +360,12 @@ def make_language_bank(
         print(
             "   MIND: this bank does not find the letters where its own dataset says they are. Something is wrong "
             "with what it was made from - the letters column, the times, or too little speech. It is kept, but do "
-            f"not trust it; to take it away:  etalon banks remove {lang}",
+            f"not trust it; to take it away:  etalon banks remove {name}",
             flush=True,
         )
+    use = f"--lang {language} --bank {name}" if one_more else f"--lang {name}"
     print(
-        f"-> {path}\n   now:  etalon recording.wav text.txt --lang {lang}      (every bank there is:  etalon banks)",
+        f"-> {path}\n   now:  etalon recording.wav text.txt {use}      (every bank there is:  etalon banks)",
         flush=True,
     )
     return path

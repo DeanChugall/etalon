@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlparse
 from ..errors import EtalonError
 from ..laying import align, fit_limit
 from ..output import FORMATS, save
-from ..soundbank import bank_of_language_exists, check_code, list_banks, remove_bank
+from ..soundbank import bank_file, list_banks, remove_bank
 from ..text import BUILT_IN, MEASURED
 
 _PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui.html")
@@ -142,27 +142,24 @@ def _languages() -> list[dict]:
 
 def _banks() -> list[dict]:
     """Every bank on this computer, as the page shows it."""
-    from ..dataset.bank_check import check_in_words
+    from . import bank_words
 
     out = []
     for entry in list_banks():
-        made = entry.info
-        facts = [f"{entry.etalons} etalons", f"written {entry.made}"]
-        if made.get("hours"):
-            facts.append(f"{made['hours']:g} hours of speech in {made.get('rows', '?')} rows")
-        if made.get("speakers"):
-            facts.append(f"{made['speakers']} speakers")
-        if made.get("source"):
-            facts.append(f"from {made['source']}")
         out.append(
             {
                 "name": entry.name,
                 "kind": entry.kind,
+                "language": entry.language,
                 "languages": entry.languages,
-                "facts": " · ".join(facts),
+                "what": bank_words.what_it_is(entry),
+                "facts": bank_words.facts(entry),
+                "licence": bank_words.licence(entry),
                 "letters": entry.letters,
-                "check": check_in_words(made.get("check")) if entry.kind == "language" else "",
-                "poor": (made.get("check") or {}).get("verdict") == "poor",
+                "check": bank_words.check(entry),
+                "poor": (entry.info.get("check") or {}).get("verdict") == "poor",
+                "kept_as": bank_words.kept_as(entry),
+                "problem": "" if entry.usable else entry.problem,
                 "path": entry.path,
                 "backup": entry.backup,
                 "removable": entry.removable,
@@ -208,28 +205,37 @@ def _lay_dataset(body: dict) -> _Job:
 
 
 def _make_bank(body: dict) -> _Job:
-    from ..dataset import make_language_bank
+    from ..dataset import make_language_bank, names_of_a_new_bank
 
-    code = check_code(body.get("lang", ""))  # says why not, if it cannot be a code
+    name, language = names_of_a_new_bank(body.get("lang", ""), body.get("name") or None)  # says why not
     overwrite = bool(body.get("overwrite"))
-    if bank_of_language_exists(code) and not overwrite:
+    if bank_file(name) and not overwrite:
         raise EtalonError(
-            f"a bank called '{code}' is there already: tick “Replace it”, or choose another name"
+            f"a bank called '{name}' is there already: tick “Replace it”, or choose another name"
         )
 
     def work() -> dict:
         path = make_language_bank(
             body["source"],
-            code,
+            body.get("lang", ""),
             body["audio_column"],
             body["letters_column"],
             body.get("split") or None,
             float(body.get("hours") or 8),
             body.get("speaker_column") or None,
             overwrite,
+            body.get("name") or None,
+            body.get("licence") or None,
         )
-        made = next((bank for bank in _banks() if bank["name"] == code), {})
-        return {"file": path, "lang": code, "check": made.get("check", ""), "poor": made.get("poor", False)}
+        made = next((bank for bank in _banks() if bank["name"] == name), {})
+        return {
+            "file": path,
+            "lang": language,
+            "name": name,
+            "one_more": name != language,
+            "check": made.get("check", ""),
+            "poor": made.get("poor", False),
+        }
 
     return _start(
         "bank",

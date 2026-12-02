@@ -1,0 +1,58 @@
+"""A bank said in words: the lines the command line and the page both show for it."""
+
+from __future__ import annotations
+
+from ..config import PARLIAMENT
+from ..dataset.bank_check import check_in_words
+from ..soundbank import BankInfo
+
+
+def what_it_is(entry: BankInfo) -> str:
+    """What kind of bank it is and how it is asked for."""
+    if entry.kind == "built in":
+        return f"comes with Etalon · lays {entry.languages}"
+    if entry.kind == "more":
+        first = PARLIAMENT if entry.language == "sr" else entry.language
+        return f"one more bank for {entry.languages}, beside '{first}' · --lang {entry.language} --bank {entry.name}"
+    return f"the bank of a language you added · --lang {entry.name}"
+
+
+def facts(entry: BankInfo) -> str:
+    """How big it is and what it was made from."""
+    card = entry.info
+    out = [f"{entry.etalons} etalons", f"made {entry.made}"]
+    if card.get("hours"):
+        out.append(
+            f"{card['hours']:g} hours of speech" + (f" in {card['rows']} rows" if card.get("rows") else "")
+        )
+    if card.get("speakers"):
+        out.append(f"{card['speakers']} speakers")
+    if card.get("source"):
+        out.append(f"from {card['source']}")
+    return " · ".join(out)
+
+
+def licence(entry: BankInfo) -> str:
+    return str(entry.info.get("licence") or "")
+
+
+def check(entry: BankInfo) -> str:
+    """Its check in words ('' for the bank that comes with Etalon and for banks with no check kept)."""
+    if entry.kind == "built in" or (entry.file_format == "pickle" and not entry.info.get("check")):
+        return ""
+    return check_in_words(entry.info.get("check"))
+
+
+def kept_as(entry: BankInfo) -> str:
+    """The file format, and its fingerprint if it has one."""
+    if entry.kind == "built in":
+        sha = str(entry.info.get("sha256") or "")
+        return "comes with the package" + (f" · SHA-256 {sha[:16]}…" if sha else "")
+    if entry.file_format == "pickle":
+        return (
+            "a file of the old kind (pickle): `etalon banks convert "
+            + entry.name
+            + "` writes it as a .etalon file"
+        )
+    sha = str(entry.info.get("sha256") or "")
+    return ".etalon file" + (f" · SHA-256 {sha[:16]}…" if sha else "")

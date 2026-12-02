@@ -15,7 +15,7 @@ DATA_DIR = os.environ.get("ETALON_DATA") or (
     else os.path.dirname(_PACKAGE_DIR)
 )
 
-# Banks the user makes for other languages are written here (and looked for here first).
+# The banks the user makes are written here, one file each (and looked for here first).
 USER_DIR = os.environ.get("ETALON_DATA") or os.path.join(os.path.expanduser("~"), ".etalon")
 
 
@@ -30,7 +30,9 @@ def _first_there(*names: str) -> str:
 # An installed package carries its data under plain names; a working copy among the scripts it
 # grew from keeps the names those scripts gave them.
 BAND_SPREAD_FILE = _first_there("band_spread.npy", "band_spread10.npy")
-BANK_FILE = _first_there("bank_parliament.pkl", os.path.join("slaganje", "etalon_poravnanje_banka.pkl"))
+BANK_FILE = _first_there(
+    "bank_parliament.etalon", "bank_parliament.pkl", os.path.join("slaganje", "etalon_poravnanje_banka.pkl")
+)
 MORE_BANKS_FILE = _first_there("banks_more.pkl", os.path.join("slaganje", "etalon_banke.pkl"))
 
 # Speech with known letter times, needed only to MAKE a bank (not to use one).
