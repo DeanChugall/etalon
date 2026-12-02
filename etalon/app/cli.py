@@ -237,6 +237,8 @@ def _show_banks() -> None:
         print(f"      letters: {entry.letters}")
         if bank_words.check(entry):
             print(f"      check: {bank_words.check(entry)}")
+        if bank_words.note(entry):
+            print(f"      note: {bank_words.note(entry)}")
         if entry.backup:
             print(f"      the bank that was there before it is kept: {entry.backup}")
         print(f"      {bank_words.kept_as(entry)}")
@@ -253,7 +255,7 @@ def _show_banks() -> None:
 
 def _show_store(repo: str | None) -> None:
     from ..dataset.bank_check import check_in_words
-    from ..soundbank.repo import repo_banks, the_repo
+    from ..soundbank.repo import place, repo_banks, the_repo
 
     repo = the_repo(repo)
     cards = repo_banks(repo)
@@ -284,7 +286,9 @@ def _show_store(repo: str | None) -> None:
             print(f"      licence of the speech: {card['licence']}")
         if card.get("check"):
             print(f"      check: {check_in_words(card['check'])}")
-        print(f"      SHA-256 {str(card.get('sha256', ''))[:16]}…")
+        if card.get("note"):
+            print(f"      note: {card['note']}")
+        print(f"      {place(name)}/{name}.etalon · SHA-256 {str(card.get('sha256', ''))[:16]}…")
     if cards:
         print(f"\nTo fetch one:  etalon banks pull NAME --repo {repo}")
 

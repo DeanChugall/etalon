@@ -155,6 +155,7 @@ def _banks() -> list[dict]:
                 "what": bank_words.what_it_is(entry),
                 "facts": bank_words.facts(entry),
                 "licence": bank_words.licence(entry),
+                "note": bank_words.note(entry),
                 "letters": entry.letters,
                 "check": bank_words.check(entry),
                 "poor": (entry.info.get("check") or {}).get("verdict") == "poor",

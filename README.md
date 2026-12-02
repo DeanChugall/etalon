@@ -255,13 +255,25 @@ repository. It needs `pip install "cawn-etalon[hf]"` and a login of this compute
 - **The store is private.** `push` makes the repository if it is not there, and makes it
   private. A bank is not sent to a repository that is public unless you add `--public`. Who may
   fetch is decided on Hugging Face, by who has access to the repository.
-- **A name in the store is a version.** `push` does not write over a bank that is there; a bank
-  that changed goes up under a new name. (`--overwrite` forces it.)
+- **A name in the store is a version.** `push` does not write another bank over one that is
+  there; a bank that changed goes up under a new name. (`--overwrite` forces it. Sending the very
+  same bank again is always allowed: it only brings the cards up to date.)
 - **Only `.etalon` files travel**, and a fetched file is read in full and checked against its
   fingerprint before it is kept. A bank of that name already on the computer is not replaced
   unless you add `--overwrite` (it is then kept as `.bak`).
-- In the store a bank is two files, `NAME.etalon` and `NAME.json` (a copy of its card, so that
-  the store can be listed without fetching every bank).
+- **Every bank has a folder, and the store has a card.** A name that ends in a version lies in
+  the folder of its family:
+
+  ```
+  README.md                        the card of the store, written anew at every push: a table of
+                                   every bank, and for each what it was made from, its licence,
+                                   its check, its fingerprint, and how to fetch it
+  youtube/v1/youtube-v1.etalon     the bank
+  youtube/v1/card.json             a copy of its card, so that the store can be listed without
+                                   fetching every bank
+  youtube/v2/youtube-v2.etalon
+  sl/sl.etalon                     a bank whose name has no version
+  ```
 
 A bank is made *from* speech, and the licence of that speech decides what may be done with the
 bank. The parliament's bank comes from ParlaSpeech-RS 4.0 and is shared under the same licence,

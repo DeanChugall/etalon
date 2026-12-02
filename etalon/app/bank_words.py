@@ -36,6 +36,11 @@ def licence(entry: BankInfo) -> str:
     return str(entry.info.get("licence") or "")
 
 
+def note(entry: BankInfo) -> str:
+    """What its maker wrote down about it (how it was measured, what it is good for)."""
+    return str(entry.info.get("note") or "")
+
+
 def check(entry: BankInfo) -> str:
     """Its check in words ('' for the bank that comes with Etalon and for banks with no check kept)."""
     if entry.kind == "built in" or (entry.file_format == "pickle" and not entry.info.get("check")):
