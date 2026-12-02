@@ -20,8 +20,10 @@ import os
 import re
 from typing import NamedTuple
 
+from ..config import BUILT_IN_LANGUAGES
+
 from . import numbers
-from .bank import LETTER_IDS, Bank, banks as serbian_banks, load_language_bank
+from ..soundbank import LETTER_IDS, Bank, banks as serbian_banks, load_language_bank
 
 DEFAULT_LANGUAGE = "sr"
 _SOUTH_SLAVIC_LETTERS = "a-zčćžšđ"
@@ -44,6 +46,8 @@ BUILT_IN = {
 
 # The languages whose accuracy was measured against the word times of another aligner.
 MEASURED = ("sr", "hr")
+
+assert tuple(BUILT_IN) == BUILT_IN_LANGUAGES  # config.py names them too, for the bank files
 
 _current = [BUILT_IN[DEFAULT_LANGUAGE]]
 

@@ -6,12 +6,11 @@ import argparse
 import os
 import sys
 
-from .align import align
-from .bank import banks
-from .config import BANK_FILE
-from .errors import EtalonError
-from .output import FORMATS, save
-from .slide import MODES, slide_mode
+from ..config import BANK_FILE
+from ..errors import EtalonError
+from ..laying import MODES, align, slide_mode
+from ..output import FORMATS, save
+from ..soundbank import banks, list_banks, remove_bank
 
 _LANG_HELP = "the language: sr (default), hr, bs, me, or one a bank was made for (also: ETALON_LANG)"
 EXIT_ERROR = 1
@@ -50,9 +49,11 @@ def _parser() -> argparse.ArgumentParser:
 
 def _run(arguments: argparse.Namespace) -> int:
     if not arguments.recording or not arguments.text:
-        print(sys.modules[__package__].__doc__)
+        print(sys.modules[__package__.rpartition(".")[0]].__doc__)
         known = ", ".join(banks()) if os.path.isfile(BANK_FILE) else "none made yet"
-        print(f"NOW: ETALON_SLIDE = {slide_mode()} | banks: {known}")
+        print(
+            f"NOW: ETALON_SLIDE = {slide_mode()} | banks: {known}      (all of them, with their files:  etalon banks)"
+        )
         return 0
     result = align(
         arguments.recording,
@@ -101,7 +102,7 @@ def _dataset_parser() -> argparse.ArgumentParser:
 
 
 def _show_columns(dataset: str, split: str | None) -> None:
-    from .dataset import columns_of
+    from ..dataset import columns_of
 
     for path, columns in columns_of(dataset, split):
         print(f"The columns of {path}:")
@@ -117,7 +118,11 @@ def _bank_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "dataset", help="OWNER/NAME on Hugging Face, or a folder of parquet files on this disk"
     )
-    parser.add_argument("--lang", required=True, help="the code the language will be called by, e.g. sl")
+    parser.add_argument(
+        "--lang",
+        required=True,
+        help="the code the language will be called by, e.g. sl (not sr, hr, bs or me: those come with Etalon)",
+    )
     parser.add_argument("--audio_column", help="the column with the sound")
     parser.add_argument("--letters_column", help="the column with [{letter, start, end}] of every row")
     parser.add_argument(
@@ -128,12 +133,26 @@ def _bank_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--hours", type=float, default=8.0, help="how many hours of speech to read (default 8)"
     )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace the bank of this code if there is one (the old one is kept beside it as a .bak file)",
+    )
     return parser
 
 
 def _run_bank(arguments: argparse.Namespace) -> int:
-    from .dataset import make_language_bank
+    from ..dataset import make_language_bank
+    from ..soundbank import bank_of_language_exists, check_code
 
+    # what is wrong with the code or with a bank that is there already is said before anything is read
+    code = check_code(arguments.lang)
+    there = bank_of_language_exists(code)
+    if there and not arguments.overwrite:
+        raise EtalonError(
+            f"there is a bank for '{code}' already ({there}). To replace it add --overwrite (the old one is "
+            "kept as a .bak file); to keep both, give the new one another code. Every bank:  etalon banks"
+        )
     if not arguments.audio_column or not arguments.letters_column:
         _show_columns(arguments.dataset, arguments.split)
         print("Say which holds the sound and which the letters:   --audio_column NAME --letters_column NAME")
@@ -146,12 +165,86 @@ def _run_bank(arguments: argparse.Namespace) -> int:
         arguments.split,
         arguments.hours,
         arguments.speaker_column,
+        arguments.overwrite,
     )
     return 0
 
 
+def _banks_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="etalon banks",
+        description="The banks of sounds on this computer: list them, or remove one you made.",
+        epilog="etalon banks   lists them.   etalon banks remove NAME   removes one.",
+    )
+    parser.add_argument("action", nargs="?", choices=("list", "remove"), default="list")
+    parser.add_argument("name", nargs="?", help="the bank to remove, by the name the list shows")
+    parser.add_argument("--yes", action="store_true", help="remove without asking")
+    return parser
+
+
+def _show_banks() -> None:
+    from ..dataset.bank_check import check_in_words
+
+    found = list_banks()
+    print("THE BANKS OF SOUNDS ON THIS COMPUTER")
+    if not found:
+        print("   none: the bank that comes with Etalon is not where it should be")
+    for entry in found:
+        if entry.kind == "built in":
+            what = f"comes with Etalon | lays {entry.languages}"
+        elif entry.kind == "more":
+            what = f"another bank for {entry.languages} (tried beside the parliament's; the best fit is used) | --bank {entry.name}"
+        else:
+            what = f"a language you made a bank for | --lang {entry.name}"
+        print(f"\n   {entry.name}")
+        print(f"      {what}")
+        made = entry.info
+        facts = [f"{entry.etalons} etalons", f"written {entry.made}"]
+        if made.get("hours"):
+            facts.append(f"{made['hours']:g} hours of speech in {made.get('rows', '?')} rows")
+        if made.get("speakers"):
+            facts.append(f"{made['speakers']} speakers")
+        if made.get("source"):
+            facts.append(f"from {made['source']}")
+        print("      " + " | ".join(facts))
+        print(f"      letters: {entry.letters}")
+        if entry.kind == "language":
+            print(f"      check: {check_in_words(made.get('check'))}")
+        if entry.backup:
+            print(f"      the bank that was there before it is kept: {entry.backup}")
+        print(f"      {entry.path}")
+    if any(entry.removable for entry in found):
+        print("\nTo remove one you made:  etalon banks remove NAME")
+    else:
+        print(
+            "\nTo make one for another language:  etalon bank OWNER/NAME --lang CODE --audio_column .. --letters_column .."
+        )
+
+
+def _run_banks(arguments: argparse.Namespace) -> int:
+    if arguments.action == "list":
+        _show_banks()
+        return 0
+    if not arguments.name:
+        raise EtalonError("say which bank:  etalon banks remove NAME      (the names:  etalon banks)")
+    known = {entry.name: entry for entry in list_banks()}
+    entry = known.get(arguments.name)
+    if entry is not None and entry.removable and not arguments.yes:
+        if not sys.stdin.isatty():
+            raise EtalonError(f"to remove '{entry.name}' without being asked, add --yes")
+        print(
+            f"The bank '{entry.name}' ({entry.path}, written {entry.made}) will be removed. It cannot be brought back."
+        )
+        if input("Remove it? [y/N] ").strip().lower() not in ("y", "yes"):
+            print("Nothing was removed.")
+            return 0
+    path = remove_bank(arguments.name)  # says why not, if it cannot be
+    print(f"removed: the bank '{arguments.name}' ({path})")
+    return 0
+
+
 def _run_dataset(arguments: argparse.Namespace) -> int:
-    from .dataset import align_dataset  # pyarrow and huggingface_hub are needed only here
+    from ..dataset import align_dataset  # pyarrow and huggingface_hub are needed only here
 
     if not arguments.audio_column or not arguments.text_column:
         _show_columns(arguments.dataset, arguments.split)
@@ -205,6 +298,8 @@ def main() -> None:
             sys.exit(_run_ui(_ui_parser().parse_args(sys.argv[2:])))
         if len(sys.argv) > 1 and sys.argv[1] == "bank":
             sys.exit(_run_bank(_bank_parser().parse_args(sys.argv[2:])))
+        if len(sys.argv) > 1 and sys.argv[1] == "banks":
+            sys.exit(_run_banks(_banks_parser().parse_args(sys.argv[2:])))
         sys.exit(_run(_parser().parse_args()))
     except EtalonError as error:
         print(f"etalon: {error}", file=sys.stderr)

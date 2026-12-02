@@ -176,6 +176,23 @@ kbd{font:11.5px var(--mono);border:1px solid var(--line-2);border-bottom-width:2
 .chk{min-height:1.4em}
 .field small.chk.ok{color:var(--ok)}.field small.chk.bad{color:var(--bad);font-weight:600}
 .foot{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+h2.sub{font-size:17px;margin:34px 0 12px;color:var(--ink)}
+.banks{padding:4px 18px}
+.bankrow{padding:16px 0;border-top:1px solid var(--line);position:relative}
+.bankrow:first-child{border-top:0}
+.bankrow .bk{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding-right:230px}
+.bankrow .bk b{font-size:16px;color:var(--ink)}
+.bankrow .kind{color:var(--mut);font-size:13.5px}
+.bankrow p{margin:5px 0 0;color:var(--mut);font-size:13.5px;max-width:92ch}
+.bankrow p.poor,p.poor{color:var(--bad)}
+.bankrow code{display:block;margin-top:6px;font-size:12.5px;color:var(--faint);word-break:break-all}
+.bankrow p code{display:inline}
+.bankrow .rm{position:absolute;right:0;top:12px}
+.bankrow .rm.sure{border-color:var(--bad);color:var(--bad)}
+.field small.bad{color:var(--bad)}
+.switchline{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13.5px;color:var(--warn)}
+.banks .none{color:var(--mut);padding:14px 0;margin:0}
+@media (max-width:760px){.bankrow .bk{padding-right:0}.bankrow .rm{position:static;margin-top:10px}}
 .foot small{color:var(--faint);font-size:13px;max-width:52ch}
 .foot .go{flex:none}
 .done{margin-top:18px;padding:18px 20px}
@@ -323,7 +340,7 @@ dialog.bad .dnote{visibility:hidden}
         <label class="field"><span>The speaker (if any)</span><select id="bSpeaker"></select><small>With it the bank is made in two rounds, and is better.</small></label></div></div>
     <div class="grp"><h2>3 · The new language</h2>
       <div class="row">
-        <label class="field"><span>A short name for it</span><input type="text" id="bCode" maxlength="12" placeholder="sl" autocomplete="off" spellcheck="false"><small>You will choose the language by this name.</small></label>
+        <label class="field"><span>A short name for it</span><input type="text" id="bCode" maxlength="16" placeholder="sl" autocomplete="off" spellcheck="false"><small id="bCodeNote">You will choose the language by this name.</small><span class="switchline" id="bOverBox" hidden><input type="checkbox" id="bOver" aria-label="Replace the bank that is there"> Replace it (the old bank is kept as a .bak file)</span></label>
         <label class="field"><span>Hours of speech to read</span><input type="number" id="bHours" min="0.2" step="0.5" value="8"><small>8 are enough.</small></label><span></span></div></div>
     <div class="foot"><small>The bank is kept on this computer and appears in “Language of the speech”.</small>
       <div class="end"><span class="why" id="bWhy" role="status"></span><button class="go" id="goBank" disabled>Make the bank</button></div></div>
@@ -331,6 +348,8 @@ dialog.bad .dnote{visibility:hidden}
   <div id="bankWork" class="panel live" hidden><b>Working…</b><div class="bar"><i></i></div><div class="line" id="bankLine"></div></div>
   <div id="bankOops" class="oops" hidden><b>That did not work.</b><span></span></div>
   <div id="bankDone" class="panel done" hidden></div>
+  <h2 class="sub">The banks on this computer</h2>
+  <div id="bankList" class="panel banks" role="list"></div>
 </section>
 </main>
 </div>
@@ -555,6 +574,32 @@ async function readColumns(src, ids, optional, guesses, button, note) {
   finally { button.disabled = false; }
 }
 /* a wrong column is told at once, under the field itself - before any work is started */
+/* ---------- the banks on this computer ---------- */
+let banks = [];
+const BUILT = ["sr","hr","bs","me","parliament"];
+function showBanks() {
+  $("bankList").innerHTML = banks.map(b => `<div class="bankrow" role="listitem"><div class="bk"><b>${esc(b.name)}</b>` +
+    `<span class="kind">${b.kind === "built in" ? "comes with Etalon · lays " + esc(b.languages) : b.kind === "more" ? "another bank for " + esc(b.languages) : "a language you made a bank for"}</span></div>` +
+    `<p>${esc(b.facts)}</p>` + (b.check ? `<p class="${b.poor ? "poor" : ""}">Check: ${esc(b.check)}</p>` : "") + (b.backup ? `<p>The bank that was there before it is kept: <code>${esc(b.backup)}</code></p>` : "") +
+    `<code>${esc(b.path)}</code>` + (b.removable ? `<button class="btn rm" data-name="${esc(b.name)}">Remove</button>` : "") + `</div>`).join("") || `<p class="none">No bank was found.</p>`;
+  $("bankList").querySelectorAll(".rm").forEach(btn => btn.onclick = async () => {
+    if (!btn.classList.contains("sure")) { btn.classList.add("sure"); btn.textContent = "Remove for good? Click again"; setTimeout(() => { if (btn.isConnected && !btn.disabled) { btn.classList.remove("sure"); btn.textContent = "Remove"; } }, 5000); return; }
+    btn.disabled = true;
+    try { banks = (await api("/api/banks/remove", {name: btn.dataset.name})).banks; showBanks(); loadLanguages(); bankReady(); }
+    catch (e) { btn.disabled = false; btn.classList.remove("sure"); btn.textContent = "Not removed: " + e.message; }
+  });
+}
+async function loadBanks() { try { banks = (await (await fetch("/api/banks")).json()).banks || []; } catch (e) { banks = []; } showBanks(); bankReady(); }
+function codeProblem() {
+  const code = $("bCode").value.trim().toLowerCase(), there = banks.some(b => b.kind === "language" && b.name === code);
+  $("bOverBox").hidden = !there; if (!there) $("bOver").checked = false;
+  if (!code) return "Give the language a short name.";
+  if (BUILT.includes(code)) return "sr, hr, bs and me come with Etalon. Choose another name.";
+  if (!/^[a-z][a-z0-9_-]{0,15}$/.test(code)) return "A short name: a letter first, then letters, digits, - or _.";
+  if (there && !$("bOver").checked) return "A bank called " + code + " is there already. Tick “Replace it”, or choose another name.";
+  return "";
+}
+
 const good = {set:false, bank:false}, checking = {set:false, bank:false};
 async function check(kind) {
   const p = kind === "set" ? {src:"sSrc", audio:"sAudio", second:"sText", key:"text", lang:$("sLang").value} : {src:"bSrc", audio:"bAudio", second:"bLetters", key:"letters", lang:""};
@@ -580,7 +625,9 @@ function why(kind, src, a, b, extra) {
   if (checking[kind]) return "Looking at the first row…"; if (!good[kind]) return "A column is not right: see the red note under it."; return extra || "";
 }
 function setReady() { const w = why("set", $("sSrc").value.trim(), $("sAudio").value, $("sText").value); $("sWhy").textContent = w; $("goSet").disabled = !!w; }
-function bankReady() { const w = why("bank", $("bSrc").value.trim(), $("bAudio").value, $("bLetters").value, $("bCode").value.trim() ? "" : "Give the language a short name."); $("bWhy").textContent = w; $("goBank").disabled = !!w; }
+function bankReady() { const c = codeProblem(), typed = $("bCode").value.trim(), w = why("bank", $("bSrc").value.trim(), $("bAudio").value, $("bLetters").value, c);
+  $("bCodeNote").textContent = typed && c ? c : "You will choose the language by this name."; $("bCodeNote").classList.toggle("bad", !!(typed && c));
+  $("bWhy").textContent = w; $("goBank").disabled = !!w; }
 function ready2() { setReady(); bankReady(); }
 
 const SPEAKERS = ["speaker","speaker_id","client_id","speaker_name"];
@@ -593,7 +640,7 @@ $("sLang").addEventListener("change", fillLanguages);
 ["bAudio","bLetters"].forEach(id => $(id).addEventListener("change", () => check("bank")));
 $("sSrc").addEventListener("input", () => { good.set = false; setReady(); });
 $("bSrc").addEventListener("input", () => { good.bank = false; bankReady(); });
-$("bCode").addEventListener("input", bankReady);
+$("bCode").addEventListener("input", bankReady); $("bOver").addEventListener("change", bankReady);
 
 const tile = (v, label) => `<div><b>${esc(v)}</b><span>${label}</span></div>`;
 const where = path => `<div class="where"><span>Written to</span><code>${esc(path)}</code><button class="btn" data-copy="${esc(path)}">Copy the path</button></div>`;
@@ -609,13 +656,14 @@ $("goSet").onclick = run("set", $("goSet"), async () => { $("setDone").hidden = 
       (r.page ? `<a class="btn" target="_blank" rel="noopener" href="/api/page?id=${lastSet}">Hear the first rows</a>` : "") + where(r.out);
     wireCopy(d); d.scrollIntoView({block:"nearest"}); });
 $("goBank").onclick = run("bank", $("goBank"), () => { $("bankDone").hidden = true; return api("/api/bank", {source:$("bSrc").value.trim(), audio_column:$("bAudio").value,
-  letters_column:$("bLetters").value, speaker_column:$("bSpeaker").value, lang:$("bCode").value.trim(), hours:$("bHours").value}); },
+  letters_column:$("bLetters").value, speaker_column:$("bSpeaker").value, lang:$("bCode").value.trim().toLowerCase(), hours:$("bHours").value, overwrite:$("bOver").checked}); },
   r => { const d = $("bankDone"); d.hidden = false;
-    d.innerHTML = `<div class="tiles">${tile(r.lang, "the new language")}</div><p style="margin:0;color:var(--mut)">It is now in “Language of the speech” on the Recording and Dataset pages.</p>` + where(r.file);
-    wireCopy(d); loadLanguages(); });
+    d.innerHTML = `<div class="tiles">${tile(r.lang, "the new language")}</div><p style="margin:0;color:var(--mut)">It is now in “Language of the speech” on the Recording and Dataset pages.</p>` +
+      (r.check ? `<p class="${r.poor ? "poor" : ""}" style="margin:8px 0 0">Check: ${esc(r.check)}${r.poor ? ". This bank does not find the letters where its own dataset says they are: something is wrong with what it was made from. Do not trust it; you can remove it below." : ""}</p>` : "") + where(r.file);
+    wireCopy(d); loadLanguages(); loadBanks(); });
 
 ["sAudio","sText","sSpeaker","bAudio","bLetters","bSpeaker"].forEach(id => { $(id).innerHTML = `<option value="">— read the columns first —</option>`; });
-loadLanguages(); ready(); ready2(); requestAnimationFrame(frame);
+loadLanguages(); loadBanks(); ready(); ready2(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>

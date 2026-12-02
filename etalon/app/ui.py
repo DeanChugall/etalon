@@ -7,7 +7,6 @@ the computer; the page has no outside fonts, scripts or trackers.
 
 from __future__ import annotations
 
-import glob
 import io
 import json
 import os
@@ -20,11 +19,11 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from .align import align, fit_limit
-from .config import USER_DIR
-from .errors import EtalonError
-from .languages import BUILT_IN, MEASURED
-from .output import FORMATS, save
+from ..errors import EtalonError
+from ..laying import align, fit_limit
+from ..output import FORMATS, save
+from ..soundbank import bank_of_language_exists, check_code, list_banks, remove_bank
+from ..text import BUILT_IN, MEASURED
 
 _PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui.html")
 _MIME = {
@@ -135,11 +134,41 @@ def _languages() -> list[dict]:
         {"code": code, "name": lang.name, "measured": code in MEASURED, "shared": code != "sr", "own": False}
         for code, lang in BUILT_IN.items()
     ]
-    for path in sorted(glob.glob(os.path.join(USER_DIR, "bank_*.pkl"))):
-        code = os.path.basename(path)[5:-4]
-        if code not in BUILT_IN:
-            known.append({"code": code, "name": code, "measured": False, "own": True})
+    for entry in list_banks():
+        if entry.kind == "language":
+            known.append({"code": entry.name, "name": entry.name, "measured": False, "own": True})
     return known
+
+
+def _banks() -> list[dict]:
+    """Every bank on this computer, as the page shows it."""
+    from ..dataset.bank_check import check_in_words
+
+    out = []
+    for entry in list_banks():
+        made = entry.info
+        facts = [f"{entry.etalons} etalons", f"written {entry.made}"]
+        if made.get("hours"):
+            facts.append(f"{made['hours']:g} hours of speech in {made.get('rows', '?')} rows")
+        if made.get("speakers"):
+            facts.append(f"{made['speakers']} speakers")
+        if made.get("source"):
+            facts.append(f"from {made['source']}")
+        out.append(
+            {
+                "name": entry.name,
+                "kind": entry.kind,
+                "languages": entry.languages,
+                "facts": " · ".join(facts),
+                "letters": entry.letters,
+                "check": check_in_words(made.get("check")) if entry.kind == "language" else "",
+                "poor": (made.get("check") or {}).get("verdict") == "poor",
+                "path": entry.path,
+                "backup": entry.backup,
+                "removable": entry.removable,
+            }
+        )
+    return out
 
 
 def _lay_recording(body: dict) -> _Job:
@@ -158,7 +187,7 @@ def _lay_recording(body: dict) -> _Job:
 
 
 def _lay_dataset(body: dict) -> _Job:
-    from .dataset import align_dataset
+    from ..dataset import align_dataset
 
     out = body.get("out") or os.path.join(_work_dir, "dataset-" + uuid.uuid4().hex[:6])
     return _start(
@@ -179,25 +208,32 @@ def _lay_dataset(body: dict) -> _Job:
 
 
 def _make_bank(body: dict) -> _Job:
-    from .dataset import make_language_bank
+    from ..dataset import make_language_bank
 
-    code = re.sub(r"[^a-z0-9_-]", "", str(body.get("lang", "")).lower())
-    if not code or code in BUILT_IN:
-        raise EtalonError("give the new language a short code of its own, e.g. sl")
+    code = check_code(body.get("lang", ""))  # says why not, if it cannot be a code
+    overwrite = bool(body.get("overwrite"))
+    if bank_of_language_exists(code) and not overwrite:
+        raise EtalonError(
+            f"a bank called '{code}' is there already: tick “Replace it”, or choose another name"
+        )
+
+    def work() -> dict:
+        path = make_language_bank(
+            body["source"],
+            code,
+            body["audio_column"],
+            body["letters_column"],
+            body.get("split") or None,
+            float(body.get("hours") or 8),
+            body.get("speaker_column") or None,
+            overwrite,
+        )
+        made = next((bank for bank in _banks() if bank["name"] == code), {})
+        return {"file": path, "lang": code, "check": made.get("check", ""), "poor": made.get("poor", False)}
+
     return _start(
         "bank",
-        lambda: {
-            "file": make_language_bank(
-                body["source"],
-                code,
-                body["audio_column"],
-                body["letters_column"],
-                body.get("split") or None,
-                float(body.get("hours") or 8),
-                body.get("speaker_column") or None,
-            ),
-            "lang": code,
-        },
+        work,
     )
 
 
@@ -259,6 +295,8 @@ class _Handler(BaseHTTPRequestHandler):
                     self._send(handle.read(), "text/html; charset=utf-8")
             elif url.path == "/api/languages":
                 self._json({"languages": _languages(), "fit": fit_limit()})
+            elif url.path == "/api/banks":
+                self._json({"banks": _banks()})
             elif url.path == "/api/job":
                 job = _jobs.get(query.get("id", ""))
                 if not job:
@@ -304,8 +342,8 @@ class _Handler(BaseHTTPRequestHandler):
                 with open(page, "rb") as handle:
                     self._send(handle.read(), "text/html; charset=utf-8")
             elif url.path == "/api/check":
-                from .dataset import check_columns
-                from .languages import use_language
+                from ..dataset import check_columns
+                from ..text.languages import use_language
 
                 use_language(query.get("lang") or None)
                 self._json(
@@ -317,7 +355,7 @@ class _Handler(BaseHTTPRequestHandler):
                     )
                 )
             elif url.path == "/api/columns":
-                from .dataset import columns_of
+                from ..dataset import columns_of
 
                 self._json(
                     {
@@ -357,6 +395,9 @@ class _Handler(BaseHTTPRequestHandler):
                 "/api/dataset": _lay_dataset,
                 "/api/bank": _make_bank,
             }
+            if url.path == "/api/banks/remove":
+                remove_bank(str(body.get("name", "")))
+                return self._json({"banks": _banks()})
             if url.path not in starters:
                 return self._json({"error": "not found"}, 404)
             self._json(starters[url.path](body).public())

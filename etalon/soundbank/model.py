@@ -1,39 +1,20 @@
-"""Step 2 - the bank of sounds.
+"""What a bank of sounds is, and how one is made.
 
-From speech whose letter times are known, the mean row of every HALF of a letter together with its
-neighbour: the first half with the letter before it, the second half with the letter after it. The
+From speech whose letter times are known: the mean row of every HALF of a letter together with its
+neighbour - the first half with the letter before it, the second half with the letter after it. The
 rows are first turned into `BANK_DIM` numbers that pull the sounds apart (a linear discriminant
-projection). A bank is made once and then kept on disk.
+projection).
 """
 
 from __future__ import annotations
 
 import hashlib
-import os
-import pickle
-import random
-import time
 from typing import Callable, Iterable, NamedTuple, Sequence
 
 import numpy as np
 
-from .config import (
-    BANK_DIM,
-    BANK_FILE,
-    BANK_RUNS,
-    BANK_SEED,
-    DATA_DIR,
-    FRAME_DIM,
-    MAX_LETTERS,
-    MIN_ROWS_PER_ETALON,
-    MORE_BANKS_FILE,
-    PARLIAMENT_LESSONS_FILE,
-    PARLIAMENT_ROWS_FILE,
-    SILENCE,
-    USER_DIR,
-)
-from .errors import EtalonError
-from .features import with_context
+from ..audio.features import with_context
+from ..config import BANK_DIM, FRAME_DIM, MAX_LETTERS, MIN_ROWS_PER_ETALON, SILENCE
 
 # letter -> its number. 0 is "nothing": the edge of a run, or a letter the bank has never seen.
 LETTER_IDS: dict[str, int] = {"#": 0}
@@ -222,132 +203,3 @@ def make_bank(
 ) -> Bank:
     """A bank from speech with known letter times - the way to add another language."""
     return make_sums(runs, on_run).bank()
-
-
-def _parliament_sums() -> Sums:
-    for path in (PARLIAMENT_ROWS_FILE, PARLIAMENT_LESSONS_FILE):
-        if not os.path.isfile(path):
-            raise EtalonError(f"{path} is not there: the bank of the parliament is made from it")
-    rows_ = np.load(PARLIAMENT_ROWS_FILE, mmap_mode="r")
-    with open(PARLIAMENT_LESSONS_FILE, "rb") as handle:
-        lessons = [run for run in pickle.load(handle) if run["speed"] == 1.0]
-    random.Random(BANK_SEED).shuffle(lessons)
-    runs = [run for run in lessons if not is_held_out_speaker(run["sp"])][:BANK_RUNS]
-    started = time.time()
-
-    def report(index: int) -> None:
-        if index % 200 == 0 or index == len(runs) - 1:
-            elapsed = time.time() - started
-            left = elapsed / (index + 1) * (len(runs) - index - 1)
-            print(
-                f"\r    Etalon: the bank of sounds of the parliament | run {index + 1}/{len(runs)}"
-                f" | {elapsed:.0f}s, about {left:.0f}s left   ",
-                end="",
-                flush=True,
-            )
-
-    sums = make_sums(((rows_[run["bank"][0] : run["bank"][1]], timed_letters(run)) for run in runs), report)
-    print()
-    return sums
-
-
-def _save(path: str, content: dict) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as handle:
-        pickle.dump(
-            {**content, "lid": dict(LETTER_IDS), "npar": BANK_RUNS, "dim": BANK_DIM}, handle, protocol=4
-        )
-
-
-def _load(path: str) -> dict | None:
-    """A kept file, if it was made with the same settings."""
-    if not os.path.isfile(path):
-        return None
-    with open(path, "rb") as handle:
-        kept = pickle.load(handle)
-    return kept if kept.get("npar") == BANK_RUNS and kept.get("dim") == BANK_DIM else None
-
-
-_parliament: list[Bank] = []
-_parliament_ids: dict[str, int] = {}
-_all_banks: list[dict[str, Bank]] = []
-_all_banks_ids: dict[str, int] = {}
-
-
-def _use_letters(ids: dict[str, int]) -> None:
-    """Make these the numbers of the letters (a bank only makes sense with its own numbers)."""
-    LETTER_IDS.clear()
-    LETTER_IDS.update(ids)
-
-
-def bank() -> Bank:
-    """The bank of the parliament: read from disk, or made once (about a minute) and kept."""
-    if _parliament:
-        _use_letters(_parliament_ids)
-        return _parliament[0]
-    kept = _load(BANK_FILE)
-    if kept:
-        _use_letters(kept["lid"])
-        _parliament_ids.update(kept["lid"])
-        _parliament.append(Bank(*kept["bank"]))
-        return _parliament[0]
-    if not (os.path.isfile(PARLIAMENT_ROWS_FILE) and os.path.isfile(PARLIAMENT_LESSONS_FILE)):
-        raise EtalonError(
-            f"neither the bank ({BANK_FILE}) nor what it is made of "
-            f"(sound_bank10.npy, lessons10.pkl) is in {DATA_DIR}"
-        )
-    _use_letters({"#": 0})
-    made = _parliament_sums().bank()
-    _save(BANK_FILE, {"bank": tuple(made)})
-    _parliament_ids.update(LETTER_IDS)
-    _parliament.append(made)
-    return made
-
-
-def banks() -> dict[str, Bank]:
-    """Every bank there is: 'parliament', and any others kept beside it in `MORE_BANKS_FILE`."""
-    if not _all_banks:
-        found = {"parliament": bank()}
-        kept = _load(MORE_BANKS_FILE)
-        # the other banks may only be used if they number the parliament's letters the same way
-        if kept and all(kept["lid"].get(letter) == number for letter, number in LETTER_IDS.items()):
-            LETTER_IDS.update(kept["lid"])
-            found.update({name: Bank(*b) for name, b in kept["banks"].items()})
-        _all_banks.append(found)
-        _all_banks_ids.clear()
-        _all_banks_ids.update(LETTER_IDS)
-    _use_letters(_all_banks_ids)
-    return _all_banks[0]
-
-
-# ------------------------------------------------------------------------------------------------
-# banks of other languages, made by the user
-# ------------------------------------------------------------------------------------------------
-def language_bank_file(code: str) -> str:
-    """Where the bank of a language is kept, or would be written."""
-    name = f"bank_{code}.pkl"
-    for folder in (USER_DIR, os.path.join(DATA_DIR, "slaganje"), DATA_DIR):
-        if os.path.isfile(os.path.join(folder, name)):
-            return os.path.join(folder, name)
-    return os.path.join(USER_DIR, name)
-
-
-def save_language_bank(code: str, made: Bank) -> str:
-    """Keep a bank made for a language, with the numbers of its letters."""
-    path = os.path.join(USER_DIR, f"bank_{code}.pkl")
-    _save(path, {"bank": tuple(made)})
-    return path
-
-
-def load_language_bank(code: str) -> Bank:
-    """The bank of a language, and its letters become the letters in use."""
-    path = language_bank_file(code)
-    kept = _load(path)
-    if not kept:
-        raise EtalonError(
-            f"there is no bank for the language '{code}' ({path}). Make one from speech of that language "
-            f"with known letter times:  etalon bank OWNER/NAME --lang {code} "
-            "--audio_column audio --letters_column letters"
-        )
-    _use_letters(kept["lid"])
-    return Bank(*kept["bank"])

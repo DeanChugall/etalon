@@ -15,9 +15,9 @@ from typing import NamedTuple, Sequence
 
 import numpy as np
 
-from .bank import LETTER_IDS, Bank
-from .config import BEAM, GAP_PENALTY, MAX_LETTERS, SILENCE
-from .features import with_context
+from ..soundbank import LETTER_IDS, Bank
+from ..config import BEAM, GAP_PENALTY, MAX_LETTERS, SILENCE
+from ..audio.features import with_context
 
 _IMPOSSIBLE = -1e18
 _LONG_BLOCK = 4000  # rows scored at a time in lay_long

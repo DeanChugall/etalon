@@ -11,7 +11,7 @@ import time
 
 import numpy as np
 
-from .config import (
+from ..config import (
     BAND_HIGH_HZ,
     BAND_LOW_HZ,
     BAND_SPREAD_FILE,
@@ -24,7 +24,7 @@ from .config import (
     SLIDES,
     WINDOW,
 )
-from .errors import EtalonError
+from ..errors import EtalonError
 
 _PREEMPHASIS = 0.97
 _LONG_BLOCK = 6000  # rows computed at a time for a long recording (one minute)

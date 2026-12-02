@@ -119,6 +119,27 @@ The bank is kept in `~/.etalon/bank_sl.pkl`. With `--speaker_column` it is made 
 every speaker moved to a standard voice first, as the Serbian one was; without it in one round,
 and it is blunter.
 
+Making a bank cannot quietly go wrong:
+
+- The code must be your own. `sr`, `hr`, `bs` and `me` come with Etalon and are refused: a bank
+  made under one of them would never be used.
+- A bank that is already there is not replaced unless you add `--overwrite`; the old one is then
+  kept beside the new one as `bank_sl.pkl.bak`.
+- Letter times that do not fit the sound (milliseconds instead of seconds, or counted from the
+  start of the whole recording) stop the work before it has begun.
+- When the bank is made it is tried on rows that were kept out of it, and you are told how many
+  letter starts it finds within 50 ms of the dataset's own times. This says whether the bank was
+  made from sound data. It does not say how right the dataset's times are: Etalon can only be as
+  good as the aligner it learned from.
+
+```
+etalon banks                 # every bank on this computer: what it is for, how it was made, its check, its file
+etalon banks remove sl       # take a bank you made away (it asks first; --yes does not)
+```
+
+The bank that comes with Etalon cannot be removed or replaced. The same list, with a Remove
+button, is on the page `etalon ui` under "Language bank".
+
 Numbers written in digits are read out: by Etalon's own tables for the four languages above, by
 the package `num2words` for the others it knows. Where neither can, write the numbers as words.
 
@@ -180,19 +201,21 @@ pytest            # needs no sound
 black .           # line length 110
 ```
 
-| module | what |
-|---|---|
-| `config.py` | constants and file locations |
-| `features.py` | the rows of the sound, the 9 slides |
-| `bank.py` | the bank of sounds, and making one |
-| `path.py` | a text stretched over the rows of its sound |
-| `slide.py` | the slide; one voice or several |
-| `align.py` | `align` and `align_all`: what is called from outside |
-| `text.py`, `numbers.py`, `languages.py` | reading the text, numbers, languages |
-| `audio.py` | reading the sound |
-| `output.py` | srt, vtt, json, tsv, TextGrid, html |
-| `dataset.py` | whole datasets, and banks for other languages |
-| `cli.py`, `ui.py`, `ui.html` | the command line and the page in the browser |
+The code lies in folders by what it does:
+
+| folder | modules | what |
+|---|---|---|
+| `etalon/` | `config.py`, `errors.py` | constants and file locations; the one error |
+| `audio/` | `reading.py`, `features.py` | reading the sound; its rows of 26 bands, the 9 slides |
+| `text/` | `words.py`, `numbers.py`, `languages.py` | words to the letters that are said, numbers, languages |
+| `soundbank/` | `model.py`, `files.py` | what a bank is and how one is made; the bank files: keep, list, remove |
+| `laying/` | `path.py`, `slide.py`, `align.py` | a text stretched over its sound; the slide; `align` and `align_all` |
+| `output/` | `subtitles.py`, `pages.py`, `save.py` | srt, vtt, tsv, TextGrid; pages to hear; writing the files |
+| `dataset/` | `files.py`, `rows.py`, `language_bank.py`, `bank_check.py` | whole datasets; making and checking the bank of a language |
+| `app/` | `cli.py`, `ui.py`, `ui.html` | the command line and the page in the browser |
+
+What is meant to be used from outside is on the package itself (`etalon.align`, `etalon.save`,
+`etalon.list_banks` ...) and in `etalon.dataset` (`align_dataset`, `make_language_bank`).
 
 ## Licence
 

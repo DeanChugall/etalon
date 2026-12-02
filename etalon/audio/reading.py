@@ -10,8 +10,8 @@ import wave
 
 import numpy as np
 
-from .config import SAMPLE_RATE
-from .errors import EtalonError
+from ..config import SAMPLE_RATE
+from ..errors import EtalonError
 
 
 def _read_plain_wav(path: str) -> np.ndarray | None:

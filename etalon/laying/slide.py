@@ -11,9 +11,9 @@ from typing import Sequence
 
 import numpy as np
 
-from .bank import Bank
-from .config import DEFAULT_SLIDE, SLIDES
-from .features import power, rows_from_power
+from ..soundbank import Bank
+from ..config import DEFAULT_SLIDE, SLIDES
+from ..audio.features import power, rows_from_power
 from .path import Laid, lay
 
 MODES = ("auto", "video", "piece")

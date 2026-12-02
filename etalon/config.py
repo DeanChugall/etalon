@@ -37,6 +37,12 @@ MORE_BANKS_FILE = _first_there("banks_more.pkl", os.path.join("slaganje", "etalo
 PARLIAMENT_ROWS_FILE = os.path.join(DATA_DIR, "sound_bank10.npy")
 PARLIAMENT_LESSONS_FILE = os.path.join(DATA_DIR, "lessons10.pkl")
 
+# --- the names of the banks ---------------------------------------------------------------------
+# The languages that come with the package: they share the bank of the parliament, and a bank
+# made by the user can never take one of their codes (it would never be used).
+BUILT_IN_LANGUAGES = ("sr", "hr", "bs", "me")
+PARLIAMENT = "parliament"  # the name of the bank that comes with the package
+
 # --- the rows of the sound ----------------------------------------------------------------------
 SAMPLE_RATE = 16000
 FFT_SIZE = 1024

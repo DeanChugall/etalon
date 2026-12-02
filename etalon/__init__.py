@@ -31,6 +31,11 @@ A whole dataset - every row a sound and its text (Hugging Face, read as a stream
     --html 20 also writes preview.html: the first 20 rows to HEAR, the word that sounds is lit.
     --push sends them to a repository that is made PRIVATE. Needs: pip install "cawn-etalon[hf]"
 
+The banks of sounds on this computer:
+
+    etalon banks                                     every bank: its name, what it is for, how it was made, its file
+    etalon banks remove NAME                         take a bank you made away (the one that comes with Etalon stays)
+
 Any sound ffmpeg can read (a plain 16 kHz mono .wav needs no ffmpeg). The text may be Cyrillic or
 Latin; numbers written in digits are read out.
 
@@ -48,20 +53,33 @@ Python
     # pieces already cut, each with its own text:
     etalon.align_all([{"x": samples, "lay": ["its", "words"]}, ...])
 
+    etalon.list_banks()        # every bank on this computer (name, kind, languages, path, made, info ...)
+    etalon.remove_bank("sl")   # a bank you made; the one that comes with Etalon cannot be removed
+
+The code, by what it does
+-------------------------
+    audio/      the sound: reading it, and its rows of 26 bands every 10 ms
+    text/       the text: words to the letters that are said, numbers, languages
+    soundbank/  the banks of sounds: what a bank is, and the bank files (list, keep, remove)
+    laying/     laying a text over its sound: the path, the slide, pieces and whole recordings
+    output/     what is written out: subtitles, json, tsv, TextGrid, pages to hear
+    dataset/    a whole dataset: laying its rows, making and checking the bank of a language
+    app/        the command line and the page in the browser
+
 The method
 ----------
-1. Rows (features.py). The sound becomes one row of 26 bands every 10 ms, levelled and divided by
+1. Rows (audio/features.py). The sound becomes one row of 26 bands every 10 ms, levelled and divided by
    the usual spread of every band. A slide moves the bands of a speaker towards a standard voice;
    there are 9 slides (0.88 ... 1.20).
-2. Bank (bank.py). From speech whose letter times are known: the mean row of every half of a letter
+2. Bank (soundbank/). From speech whose letter times are known: the mean row of every half of a letter
    together with its neighbour, in a space of 40 numbers that pulls the sounds apart.
-3. Path (path.py). The words become a chain - silence, the two halves of every letter, silence
+3. Path (laying/path.py). The words become a chain - silence, the two halves of every letter, silence
    between words - which is stretched over the rows so that the sum of the fits is the largest.
-4. Slide (slide.py). `auto`: 30 pieces spread over the recording each pick their slide. If 85 % of
+4. Slide (laying/slide.py). `auto`: 30 pieces spread over the recording each pick their slide. If 85 % of
    that speech lies on one slide or the one beside it, it is one voice and the recording gets one
    slide; otherwise several people talk and every piece gets its own. `video`: one slide for the
    recording, the fastest. `piece`: every piece its own, always.
-5. A whole recording (align.py). The whole text is laid over the whole sound with no times given;
+5. A whole recording (laying/align.py). The whole text is laid over the whole sound with no times given;
    between two words there may be a gap: silence, or any sound at a price (music, other speech).
    Every word gets a mark; "doubt" 2 is the worst tenth of the words, "doubt" 1 the next 15 %.
    These are RELATIVE: a tenth of the words is always doubt 2, in the best laying too.
@@ -75,8 +93,14 @@ another language, if its words are said the way they are written: make its bank 
     that has the times of its letters (from another aligner), then use it by its code:
 
         etalon bank OWNER/NAME --lang sl --audio_column audio --letters_column letters
-               [--speaker_column speaker]
+               [--speaker_column speaker] [--overwrite]
         etalon recording.wav text.txt --lang sl
+
+    The code may not be one that comes with Etalon (sr, hr, bs, me). A bank that is there already
+    is replaced only with --overwrite, and the old one is then kept beside it as a .bak file.
+    When the bank is made it is tried on rows that were kept out of it: how many letter starts
+    it finds within 50 ms of the dataset's own times. That says whether the bank was made from
+    sound data - not how right the dataset's times are.
 
     Its letters are the ones its bank has seen. With --speaker_column the bank is made in two
     rounds, everybody slid to the standard voice, as the Serbian one was; without it, in one round
@@ -112,19 +136,26 @@ from ParlaSpeech-RS 4.0 (CLARIN.SI), licence CC BY-SA 4.0. Another language need
 `etalon.make_bank` builds one from speech with known letter times.
 """
 
-from .align import align, align_all, fit_limit, text_fit
-from .audio import read_sound
-from .bank import LETTER_IDS, Bank, Sums, bank, banks, make_bank
+from .audio import power, read_sound, rows
 from .config import SLIDES
-from .languages import BUILT_IN as LANGUAGES, language, use_language
 from .errors import EtalonError
-from .features import power, rows
+from .laying import (
+    Laid,
+    LaidWord,
+    align,
+    align_all,
+    fit_limit,
+    lay,
+    lay_long,
+    one_voice,
+    slide_mode,
+    text_fit,
+)
 from .output import save, subtitle_lines
-from .path import Laid, LaidWord, lay, lay_long
-from .slide import one_voice, slide_mode
-from .text import letters_of, number, read_text, said
+from .soundbank import LETTER_IDS, Bank, BankInfo, Sums, bank, banks, list_banks, make_bank, remove_bank
+from .text import BUILT_IN as LANGUAGES, language, letters_of, number, read_text, said, use_language
 
-__version__ = "0.1.1"
+__version__ = "0.1.3"
 
 __all__ = [
     "align",
@@ -135,6 +166,9 @@ __all__ = [
     "fit_limit",
     "bank",
     "banks",
+    "list_banks",
+    "remove_bank",
+    "BankInfo",
     "make_bank",
     "Bank",
     "Sums",

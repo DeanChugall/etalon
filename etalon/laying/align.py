@@ -12,15 +12,15 @@ from typing import Sequence
 
 import numpy as np
 
-from .audio import read_sound
-from .bank import Bank
-from .languages import default_bank, use_language
-from .config import DEFAULT_FIT_LIMIT, SAMPLE_RATE, SLIDES, START_ROWS, START_WORDS, row_to_seconds
-from .errors import EtalonError
-from .features import band_spread, level, log_bands_long, power, rows, rows_from_power, with_context
+from ..audio.reading import read_sound
+from ..soundbank import Bank
+from ..text.languages import default_bank, use_language
+from ..config import DEFAULT_FIT_LIMIT, SAMPLE_RATE, SLIDES, START_ROWS, START_WORDS, row_to_seconds
+from ..errors import EtalonError
+from ..audio.features import band_spread, level, log_bands_long, power, rows, rows_from_power, with_context
 from .path import Laid, lay, lay_long
 from .slide import MODES, lay_on_every_slide, one_voice, slide_mode, slide_of_first_pieces
-from .text import read_text, said
+from ..text.words import read_text, said
 
 _MIN_WORDS = 4  # a piece with fewer words is not laid
 _UNEXPLAINED_WEIGHT = 5.0  # how heavily sound that the text does not explain counts against a fit

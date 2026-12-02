@@ -3,12 +3,10 @@
 import numpy as np
 import pytest
 
-from etalon.align import fit_limit
 from etalon.config import DEFAULT_FIT_LIMIT
 from etalon.errors import EtalonError
+from etalon.laying import best_path, fit_limit, slide_mode
 from etalon.output import _timestamp, save, subtitle_lines
-from etalon.path import best_path
-from etalon.slide import slide_mode
 from etalon.text import letters_of, number, read_text, said
 
 
