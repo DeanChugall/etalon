@@ -2,14 +2,15 @@
 
 A language is: the letters a word is reduced to, how a number written in digits is said, and a bank
 of sounds. Serbian, Croatian, Bosnian and Montenegrin share their letters and their sounds, so they
-share the bank of the Serbian parliament. Measured on Serbian and on Croatian (see MEASURED).
+share the bank of the Serbian parliament. Slovenian has a bank of its own, which comes with the
+package since 0.2.0. Measured on Serbian, Croatian and Slovenian (see MEASURED).
 
 Any other language whose words are said the way they are written needs only a bank of its own,
 made once from speech with known letter times:
 
-    etalon bank OWNER/NAME --lang sl --audio_column audio --letters_column letters
+    etalon bank OWNER/NAME --lang sk --audio_column audio --letters_column letters
 
-After that `--lang sl` works everywhere. Its letters are the ones its bank has seen. Numbers written
+After that `--lang sk` works everywhere. Its letters are the ones its bank has seen. Numbers written
 in digits are read out if the package `num2words` is installed and knows the language; otherwise
 they are dropped, and must be written as words.
 """
@@ -20,7 +21,7 @@ import os
 import re
 from typing import NamedTuple
 
-from ..config import BUILT_IN_LANGUAGES
+from ..config import BUILT_IN_LANGUAGES, LANGUAGE_NAMES
 
 from . import numbers
 from ..soundbank import LETTER_IDS, Bank, banks as serbian_banks, banks_of
@@ -45,7 +46,7 @@ BUILT_IN = {
 }
 
 # The languages whose accuracy was measured against the word times of another aligner.
-MEASURED = ("sr", "hr")
+MEASURED = ("sr", "hr", "sl")
 
 assert tuple(BUILT_IN) == BUILT_IN_LANGUAGES  # config.py names them too, for the bank files
 
@@ -68,7 +69,7 @@ def use_language(code: str | None = None) -> dict[str, Bank]:
         return serbian_banks()
     own = banks_of(code)  # its own bank first, then any made beside it; sets the letters of them all
     alphabet = "".join(re.escape(letter) for letter in LETTER_IDS if letter != "#")
-    _current[0] = Language(code, code, alphabet, _number_reader(code), False)
+    _current[0] = Language(code, LANGUAGE_NAMES.get(code, code), alphabet, _number_reader(code), False)
     return own
 
 

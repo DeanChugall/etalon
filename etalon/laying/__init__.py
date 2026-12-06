@@ -1,6 +1,6 @@
 """Laying a text over its sound: the best path of a chain of sounds through the rows (path.py),
 the slide of a voice (slide.py), and what is called from outside - pieces, or a whole recording
-(align.py)."""
+(align.py). edges.py is a trial that is off unless ETALON_END asks for it."""
 
 from .align import align, align_all, fit_limit, text_fit
 from .path import Laid, LaidWord, best_path, chain, lay, lay_long

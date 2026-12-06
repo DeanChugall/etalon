@@ -15,6 +15,9 @@ DATA_DIR = os.environ.get("ETALON_DATA") or (
     else os.path.dirname(_PACKAGE_DIR)
 )
 
+# The folder of the data that comes with an installed package: the banks in it cannot be removed.
+BUNDLED_DATA_DIR = _BUNDLED_DATA
+
 # The banks the user makes are written here, one file each (and looked for here first).
 USER_DIR = os.environ.get("ETALON_DATA") or os.path.join(os.path.expanduser("~"), ".etalon")
 
@@ -44,6 +47,11 @@ PARLIAMENT_LESSONS_FILE = os.path.join(DATA_DIR, "lessons10.pkl")
 # made by the user can never take one of their codes (it would never be used).
 BUILT_IN_LANGUAGES = ("sr", "hr", "bs", "me")
 PARLIAMENT = "parliament"  # the name of the bank that comes with the package
+# A language with a bank of its own that comes with the package (since 0.2.0): its code, its name
+# and the name of its bank. A user's own bank for it is used beside this one, or instead of it.
+SLOVENIAN = "sl"
+SLOVENIAN_BANK = "sl-v2"
+LANGUAGE_NAMES = {SLOVENIAN: "Slovenian"}
 
 # --- the rows of the sound ----------------------------------------------------------------------
 SAMPLE_RATE = 16000

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from ..config import PARLIAMENT
+import os
+
+from ..config import BUNDLED_DATA_DIR, PARLIAMENT
 from ..dataset.bank_check import check_in_words
 from ..soundbank import BankInfo
 
@@ -18,6 +20,8 @@ def what_it_is(entry: BankInfo) -> str:
             + (f", made beside '{beside}'" if beside else "")
             + f" · --lang {entry.language} --bank {entry.name}"
         )
+    if os.path.dirname(os.path.abspath(entry.path)) == os.path.abspath(BUNDLED_DATA_DIR):
+        return f"comes with Etalon · --lang {entry.language}"
     return f"the first bank of a language you added · --lang {entry.language}"
 
 

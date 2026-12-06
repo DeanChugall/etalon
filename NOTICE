@@ -6,3 +6,7 @@ The code is licensed under the Apache License, Version 2.0 (see LICENSE).
 The bank of sounds, etalon/data/bank_parliament.etalon, is derived from ParlaSpeech-RS 4.0
 (CLARIN.SI, http://hdl.handle.net/11356/1885) and is licensed under CC BY-SA 4.0
 (https://creativecommons.org/licenses/by-sa/4.0/).
+
+The bank of sounds of Slovenian, etalon/data/sl-v2.etalon, is derived from ParlaSpeech-SI 4.0
+(CLARIN.SI, http://hdl.handle.net/11356/1885 and http://hdl.handle.net/11356/1889) and is licensed
+under CC BY-SA 4.0 as well.

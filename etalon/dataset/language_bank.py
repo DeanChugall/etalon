@@ -1,11 +1,11 @@
 """Make a bank of sounds from a dataset that has the times of its letters.
 
-    etalon bank OWNER/NAME --lang sl --name sl-v1 --audio_column audio --letters_column letters [--speaker_column speaker]
-        the FIRST bank of a new language, under a name of its own (without --name it is called sl)
+    etalon bank OWNER/NAME --lang sk --name sk-v1 --audio_column audio --letters_column letters [--speaker_column speaker]
+        the FIRST bank of a new language, under a name of its own (without --name it is called sk)
 
-    etalon bank OWNER/NAME --lang sl --name sl-v2 --audio_column audio --letters_column letters
+    etalon bank OWNER/NAME --lang sk --name sk-v2 --audio_column audio --letters_column letters
     etalon bank OWNER/NAME --lang sr --name youtube-v1 --audio_column audio --letters_column letters
-        ONE MORE bank for a language that has a bank (beside sl-v1; beside the parliament's)
+        ONE MORE bank for a language that has a bank (beside sk-v1; beside the parliament's)
 
     etalon bank OWNER/ONE OWNER/TWO --lang sr --name mix-v1 --audio_column audio --letters_column letters
         ONE bank from SEVERAL datasets: each must have the columns, their files are read in turns
@@ -220,7 +220,7 @@ def names_of_a_new_bank(lang: str, name: str | None = None) -> tuple[str, str]:
     """
     language = family(lang)
     if not language:
-        raise EtalonError("say which language the bank is for:  --lang sl")
+        raise EtalonError("say which language the bank is for:  --lang sk")
     if not name or str(name).strip().lower() == language:
         return check_name(lang), check_name(lang)  # says why not, for sr, hr, bs, me
     name = check_name(name)
@@ -266,7 +266,7 @@ def make_language_bank(
 
     The bank is called `name`; without one it is called by `lang`, which then may not be a code
     that comes with Etalon (sr, hr, bs, me). A bank that will be made again one day is better
-    named with its number from the start: sl-v1, then sl-v2.
+    named with its number from the start: sk-v1, then sk-v2.
 
     THE FIRST BANK OF A LANGUAGE (no other bank of `lang` is on this disk) is made in two rounds,
     as the Serbian one was:

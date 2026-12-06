@@ -1,8 +1,8 @@
 """Etalon - where every word and every letter of a known text begins and ends in its sound.
 
 No model, no training, no graphics card: numpy only.
-Serbian and Croatian (measured); Bosnian, Montenegrin (the same bank, not measured); any other language
-that is said the way it is written, once a bank is made for it.
+Serbian, Croatian and Slovenian (measured); Bosnian, Montenegrin (the Serbian bank, not measured); any
+other language that is said the way it is written, once a bank is made for it.
 
 In the browser
 --------------
@@ -65,7 +65,7 @@ Python
     etalon.align_all([{"x": samples, "lay": ["its", "words"]}, ...])
 
     etalon.list_banks()        # every bank on this computer (name, kind, language, path, made, info, usable ...)
-    etalon.remove_bank("sl")   # a bank you made; the one that comes with Etalon cannot be removed
+    etalon.remove_bank("sk")   # a bank you made; the one that comes with Etalon cannot be removed
     etalon.push_bank("youtube-v1", "OWNER/NAME")     # to a store on Hugging Face (made private)
     etalon.pull_bank("youtube-v1", "OWNER/NAME")     # from it
     etalon.read_bank_file("youtube-v1.etalon")       # -> (the bank, the numbers of its letters, its card)
@@ -104,12 +104,17 @@ Languages
 sr  Serbian - what everything here was measured on.
 hr, bs, me  Croatian, Bosnian, Montenegrin: the same letters and sounds, so the same bank; numbers
     are read their way ("dvije tisuće"). Croatian is measured (below); Bosnian and Montenegrin are not.
+sl  Slovenian (since 0.2.0): a bank of its own comes with the package (sl-v2). It was made with no
+    other aligner: Etalon with the Serbian bank laid Slovenian speech and its text, a bank was made of
+    the times it found, and that bank laid the speech again. Numbers are read by `num2words`, in their
+    basic form; an abbreviation is laid by its letters; signs (%) and letters Slovenian does not have
+    (q, w, x, y) are dropped - write such words the way they are said. Measured.
 another language, if its words are said the way they are written: make its bank once, from a dataset
     that has the times of its letters (from another aligner), then use it by its code:
 
-        etalon bank OWNER/NAME --lang sl --audio_column audio --letters_column letters
+        etalon bank OWNER/NAME --lang sk --audio_column audio --letters_column letters
                [--speaker_column speaker] [--licence "CC BY 4.0"] [--overwrite]
-        etalon recording.wav text.txt --lang sl
+        etalon recording.wav text.txt --lang sk
 
     The code may not be one that comes with Etalon (sr, hr, bs, me) - unless the bank gets a name
     of its own (--lang sr --name youtube-v1): that makes one more bank for those languages. A bank
@@ -142,6 +147,9 @@ Measured
 - Croatian, with the Serbian bank: 81.2 % of word starts within 50 ms and 97.1 % within 100 ms of
   the word times published with ParlaSpeech-HR (300 rows, one hour).
 - A whole hour from its plain text: 85.4 % of word starts within 50 ms of MFA.
+- Slovenian, with its own bank, 200 sentences of 12 speakers kept out of the bank: 84.4 % of word
+  starts within 50 ms of the Slovenian model of MFA; 86.1 % within 50 ms of the word times
+  ParlaSpeech-SI carries, once the constant shift is out (MFA on the same: 85.0 %).
 - The text check: the right text explains 76-91 % (12 videos); a wrong one 30-52 % on plain speech.
 Not measured: the second laying of a whole recording when several voices are found.
 
@@ -189,7 +197,7 @@ from .soundbank import (
 )
 from .text import BUILT_IN as LANGUAGES, language, letters_of, number, read_text, said, use_language
 
-__version__ = "0.1.6"
+__version__ = "0.2.0"
 
 __all__ = [
     "align",

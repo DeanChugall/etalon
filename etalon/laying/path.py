@@ -97,8 +97,13 @@ def best_path(scores: np.ndarray, optional: np.ndarray) -> np.ndarray | None:
     return path
 
 
-def lay(bank: Bank, rows_: np.ndarray, words: Sequence[str]) -> Laid | None:
-    """Lay the words of one piece over its rows. None when the text cannot lie on this sound."""
+def lay(bank: Bank, rows_: np.ndarray, words: Sequence[str], pause_ends: bool = False) -> Laid | None:
+    """Lay the words of one piece over its rows. None when the text cannot lie on this sound.
+
+    The last letter of a word is looked for as "this letter before the first letter of the next
+    word" - which is not what it sounds like when a pause follows. With `pause_ends` (a trial, see
+    edges.py) every row may also take it as "this letter before nothing", whichever fits better.
+    """
     states, word_states = chain(words)
     if not words or len(rows_) < len(states) - len(words) - 1:
         return None  # fewer rows than halves of letters
@@ -107,6 +112,13 @@ def lay(bank: Bank, rows_: np.ndarray, words: Sequence[str]) -> Laid | None:
     half_norm = 0.5 * (etalons * etalons).sum(1)[None, :]
     projected = (with_context(np.asarray(rows_, np.float32)).astype(np.float64) - bank.mean) @ bank.projection
     scores = projected @ etalons.T - half_norm
+    if pause_ends and len(words) > 1:
+        finals = [last for _, last in word_states[:-1]]  # the last half of the last letter of every word but the last
+        before_nothing = np.stack(
+            [bank.with_neighbour[MAX_LETTERS * MAX_LETTERS + states[k][0] % MAX_LETTERS] for k in finals]
+        )
+        other = projected @ before_nothing.T - 0.5 * (before_nothing * before_nothing).sum(1)[None, :]
+        scores[:, finals] = np.maximum(scores[:, finals], other)
     path = best_path(scores, optional)
     if path is None:
         return None

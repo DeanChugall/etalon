@@ -100,6 +100,7 @@ def world(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setattr(files, "USER_DIR", str(home))
+    monkeypatch.setattr(files, "DATA_DIR", str(tmp_path / "no-data-of-the-package"))  # the Slovenian bank of the package is not seen here
     monkeypatch.setattr(files, "MORE_BANKS_FILE", str(home / "banks_more.pkl"))
     monkeypatch.delenv(repo.REPO_ENV, raising=False)
     hub = _Hub(tmp_path / "hf")

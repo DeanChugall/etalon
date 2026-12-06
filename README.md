@@ -13,7 +13,7 @@
   <a href="https://pypi.org/project/cawn-etalon/" target="_blank"><img src="https://img.shields.io/badge/python-3.9%2B-3c4552?style=flat-square" alt="Python 3.9 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-Apache%202.0-3c4552?style=flat-square" alt="Code licence: Apache 2.0"></a>
   <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank"><img src="https://img.shields.io/badge/bank-CC%20BY--SA%204.0-3c4552?style=flat-square" alt="Bank licence: CC BY-SA 4.0"></a>
-  <img src="https://img.shields.io/badge/languages-Serbian%20%7C%20Croatian-69b8a4?style=flat-square" alt="Languages: Serbian, Croatian">
+  <img src="https://img.shields.io/badge/languages-Serbian%20%7C%20Croatian%20%7C%20Slovenian-69b8a4?style=flat-square" alt="Languages: Serbian, Croatian, Slovenian">
   <img src="https://img.shields.io/badge/needs-numpy%20only-69b8a4?style=flat-square" alt="Needs numpy only">
   <a href="https://huggingface.co/spaces/datatab/etalon-demo" target="_blank"><img src="https://img.shields.io/badge/demo-Hugging%20Face-d3a64e?style=flat-square" alt="Demo on Hugging Face"></a>
 </p>
@@ -23,7 +23,8 @@ it (forced alignment). It uses no neural model and needs no training and no grap
 whole method is a few hundred lines of numpy and a small bank of sounds that ships with the
 package.
 
-- Serbian and Croatian, measured. Bosnian and Montenegrin work the same way and are not measured yet.
+- Serbian, Croatian and Slovenian, measured. Bosnian and Montenegrin work the same way and are not measured yet.
+- A new language needs no aligner and no dictionary: the Slovenian bank was made from Slovenian speech and its text alone.
 - Between half a minute and two minutes of work on a desktop processor for an hour of sound.
 - A recording and its plain text are enough; no times, no subtitles and no cutting are needed.
 - Works on one recording, or on a whole dataset read as a stream from Hugging Face.
@@ -103,6 +104,7 @@ result to a new repository, which is made private; its licence is yours to set.
 |---|---|---|---|
 | `sr` | Serbian | its own (Serbian parliament) | yes |
 | `hr` | Croatian | the Serbian one | yes |
+| `sl` | Slovenian | its own (Slovenian parliament), new in 0.2.0 | yes |
 | `bs`, `me` | Bosnian, Montenegrin | the Serbian one | not yet |
 | any other code | a language said the way it is written | made by you, once ([below](#banks-of-sounds)) | no |
 
@@ -110,12 +112,34 @@ A language Etalon does not have yet needs a bank of sounds, made once (see
 [Banks of sounds](#banks-of-sounds)). After that Etalon lays that language by itself:
 
 ```
-etalon bank OWNER/NAME --lang sl --audio_column audio --letters_column letters --speaker_column speaker
+etalon bank OWNER/NAME --lang sk --audio_column audio --letters_column letters --speaker_column speaker
+etalon recording.wav text.txt --lang sk
+```
+
+Numbers written in digits are read out: by Etalon's own tables for Serbian, Croatian, Bosnian and
+Montenegrin, by the package `num2words` for the others it knows (Slovenian among them). Where
+neither can, write the numbers as words.
+
+### Slovenian
+
+```
 etalon recording.wav text.txt --lang sl
 ```
 
-Numbers written in digits are read out: by Etalon's own tables for the four languages above, by
-the package `num2words` for the others it knows. Where neither can, write the numbers as words.
+The Slovenian bank (`sl-v2`) comes with the package. It was made **with no other aligner and no
+pronunciation dictionary**: Etalon with its Serbian bank laid Slovenian speech and its text, a
+bank was made from the letter times it found, and that bank laid the speech again. The gain
+stopped after two rounds. The bank holds 1.55 hours of the Slovenian parliament (ParlaSpeech-SI
+4.0): 682 sentences of 46 speakers. The first such bank, from four hours of read speech, took
+seven minutes on a desktop processor.
+
+To be exact about "no other aligner": the Serbian bank the chain started from was made from the
+letter times ParlaSpeech publishes for Serbian. No tool that knows Slovenian took part.
+
+What the package does **not** do for Slovenian yet: it reads a number in digits in its basic form
+(`2013` as *dva tisoč trinajst*, never *dvatisočtrinajstega*), it lays an abbreviation by its
+letters (`NLB` as *nlb*), and it drops signs (`%`) and letters Slovenian does not have (`q`, `w`,
+`x`, `y`, `ö`). For the best times, write such words the way they are said.
 
 Languages written one way and said another (English, French) are beyond this method: they would
 need a dictionary of pronunciations.
@@ -191,26 +215,26 @@ folder of parquet files; this needs `pip install "cawn-etalon[hf]"`.
 `--lang` says which language the bank is for, `--name` what the bank is called. Whether it is
 the language's first bank or one more is not said: Etalon looks at what is on the computer.
 
-**The first bank of a new language.** The language gets a short code of your own (`sl`), the
+**The first bank of a new language.** The language gets a short code of your own (`sk`), the
 bank a name with its number in it:
 
 ```
-etalon bank OWNER/NAME --lang sl --name sl-v1 --audio_column audio --letters_column letters --speaker_column speaker
-etalon recording.wav text.txt --lang sl
+etalon bank OWNER/NAME --lang sk --name sk-v1 --audio_column audio --letters_column letters --speaker_column speaker
+etalon recording.wav text.txt --lang sk
 ```
 
-From then on `sl` is a language Etalon lays. With `--speaker_column` the bank is made in two
+From then on `sk` is a language Etalon lays. With `--speaker_column` the bank is made in two
 rounds, every speaker moved to a standard voice first, as the parliament's was; without it in one
-round, and it is blunter. Without `--name` the bank is called by the code of the language (`sl`),
+round, and it is blunter. Without `--name` the bank is called by the code of the language (`sk`),
 as up to 0.1.4; that still works, but a name with a number leaves room for the next one.
 
 **One more bank for a language that has one** - a better one for your language, or one beside the
 parliament's for Serbian (for `sr`, `hr`, `bs`, `me` a name is always needed):
 
 ```
-etalon bank OWNER/NAME --lang sl --name sl-v2 --audio_column audio --letters_column letters
+etalon bank OWNER/NAME --lang sk --name sk-v2 --audio_column audio --letters_column letters
 etalon bank OWNER/NAME --lang sr --name youtube-v1 --audio_column audio --letters_column letters --licence "CC BY 4.0"
-etalon recording.wav text.txt --lang sl --bank sl-v2
+etalon recording.wav text.txt --lang sk --bank sk-v2
 ```
 
 **One bank from several datasets.** Name them one after another; on the page, press `+` beside
@@ -226,7 +250,7 @@ the row of that dataset). They are read in turns, always the one least read so f
 you ask for are shared among them, and what a short dataset cannot give the others do. A speaker
 label that turns up in two datasets counts as two speakers.
 
-The old bank can stay beside the new one, or go: `etalon banks remove sl-v1`. The language stays
+The old bank can stay beside the new one, or go: `etalon banks remove sk-v1`. The language stays
 as long as one bank of it is on the computer; the earliest made of them is its first bank (the
 others were made beside it and number the letters as it does).
 
@@ -255,8 +279,8 @@ A name means one bank, for good. When you make a better bank - more speech, othe
 it a new name, `youtube-v2`, and keep `youtube-v1`: then the two can be compared on the same
 recordings, a result can say which bank gave it (`result["bank"]`, and the line "taken: the bank
 ..."), and going back is one word. `--overwrite` exists, but a version that is written over can
-no longer be told from the one before. The same goes for a language of your own: `sl-v1`, then
-`sl-v2`; both are banks of `--lang sl`.
+no longer be told from the one before. The same goes for a language of your own: `sk-v1`, then
+`sk-v2`; both are banks of `--lang sk`.
 
 The banks of one language are used together, so they must number their letters the same way. A
 bank made on this computer does: it takes the numbers of the banks that are there and gives new
@@ -298,7 +322,7 @@ repository. It needs `pip install "cawn-etalon[hf]"` and a login of this compute
   youtube/v1/card.json             a copy of its card, so that the store can be listed without
                                    fetching every bank
   youtube/v2/youtube-v2.etalon
-  sl/sl.etalon                     a bank whose name has no version
+  sk/sk.etalon                     a bank whose name has no version
   ```
 
 A bank is made *from* speech, and the licence of that speech decides what may be done with the
@@ -336,6 +360,8 @@ not the truth, only the ruler that exists.
 | Serbian video of 90 minutes, several speakers | Montreal Forced Aligner | 87.3 % |
 | Serbian, a whole hour from its plain text | Montreal Forced Aligner | 85.4 % |
 | Croatian parliament, one hour, Serbian bank | times published with ParlaSpeech-HR | 81.2 % (97.1 % within 100 ms) |
+| Slovenian parliament, 200 sentences of 12 speakers kept out of the bank | Montreal Forced Aligner, Slovenian model | 84.4 % |
+| the same sentences | word times of ParlaSpeech-SI, the constant shift taken out | 86.1 % (MFA on the same: 85.0 %) |
 
 ## Settings
 
@@ -403,3 +429,9 @@ The code is under the Apache License 2.0 (see `LICENSE`).
 The bank of sounds, `etalon/data/bank_parliament.etalon`, is derived from
 [ParlaSpeech-RS 4.0](http://hdl.handle.net/11356/1885) (CLARIN.SI) and is shared under the same
 licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The bank of sounds of Slovenian, `etalon/data/sl-v2.etalon`, is derived from ParlaSpeech-SI 4.0
+(CLARIN.SI, [transcripts](http://hdl.handle.net/11356/1885), [sound](http://hdl.handle.net/11356/1889))
+and is shared under CC BY-SA 4.0 as well. The Slovenian model of the Montreal Forced Aligner used
+for the check is by J. Križaj, J. Žganec Gros and S. Dobrišek
+([github.com/jan3zk/forced_alignment](https://github.com/jan3zk/forced_alignment)).

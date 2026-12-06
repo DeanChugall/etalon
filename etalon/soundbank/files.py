@@ -4,13 +4,15 @@ A bank is a file NAME.etalon (see format.py). Three kinds are told apart:
 
   built in   the parliament's bank, which comes with the package. Serbian, Croatian, Bosnian and
              Montenegrin are laid with it. It can be neither replaced nor removed.
+             Since 0.2.0 a bank of Slovenian (sl-v2.etalon) comes with the package too: it is a
+             "language" bank like any other, only it lies in the package and cannot be removed.
   language   the FIRST bank of another language: the one of its banks that was made earliest.
-             It may be called by the code of the language (sl.etalon) or by any name (sl-v1.etalon);
+             It may be called by the code of the language (sk.etalon) or by any name (sk-v1.etalon);
              the language it is for is written in its card. A language is there as soon as one
-             bank has it in its card, and is asked for with --lang sl.
+             bank has it in its card, and is asked for with --lang sk.
   more       one more bank for a language that has a bank already - for Serbian beside the
-             parliament's (youtube-v1.etalon), or beside a user's own (sl-v2.etalon beside
-             sl-v1.etalon). For a recording every bank of its language is tried and the best fit
+             parliament's (youtube-v1.etalon), or beside a user's own (sk-v2.etalon beside
+             sk-v1.etalon). For a recording every bank of its language is tried and the best fit
              is taken, or one is asked for by name. When the first bank of a language is removed,
              the earliest of the others is its first bank from then on.
 
@@ -48,6 +50,7 @@ from ..config import (
     BANK_RUNS,
     BANK_SEED,
     BUILT_IN_LANGUAGES,
+    BUNDLED_DATA_DIR,
     DATA_DIR,
     MORE_BANKS_FILE,
     PARLIAMENT,
@@ -162,7 +165,7 @@ def _save_pickle(path: str, content: dict) -> None:
 def check_name(name: str) -> str:
     """The name a bank may be called by, in lower case - or an error that says why not.
 
-    A name is short: a letter, then letters, digits, - or _ (32 characters at most), e.g. sl or
+    A name is short: a letter, then letters, digits, - or _ (32 characters at most), e.g. sk or
     youtube-v2. It becomes a file name, so nothing else is let through. The names that mean
     something to Etalon already (sr, hr, bs, me, parliament, auto) cannot be taken.
     """
@@ -172,13 +175,13 @@ def check_name(name: str) -> str:
             f"'{name}' comes with Etalon ({', '.join(BUILT_IN_LANGUAGES)} are laid with the bank of the "
             "parliament), so a bank called that would never be used. To make ONE MORE bank for these languages "
             f"give it a name of its own:  --lang {name} --name youtube-v1.   For another language give its own "
-            "code, e.g.  --lang sl"
+            "code, e.g.  --lang sk"
         )
     if name in RESERVED:
         raise EtalonError(f"'{name}' means something to Etalon already; choose another name")
     if not _CODE.fullmatch(name):
         raise EtalonError(
-            f"'{name}' cannot be the name of a bank or the code of a language: a name is short, such as sl or "
+            f"'{name}' cannot be the name of a bank or the code of a language: a name is short, such as sk or "
             "youtube-v2 (a letter first, then letters, digits, - or _; 32 characters at most)"
         )
     return name
@@ -472,7 +475,7 @@ def save_bank(name: str, made: Bank, language: str, info: dict | None = None, ov
 
 
 def save_language_bank(code: str, made: Bank, info: dict | None = None, overwrite: bool = False) -> str:
-    """Keep the bank a language is named by (the bank 'sl' of the language sl)."""
+    """Keep the bank a language is named by (the bank 'sk' of the language sk)."""
     return save_bank(code, made, code, info, overwrite)
 
 
@@ -518,6 +521,11 @@ def convert_bank(name: str) -> str:
 # ------------------------------------------------------------------------------------------------
 # listing and removing
 # ------------------------------------------------------------------------------------------------
+def _of_the_package(path: str) -> bool:
+    """Does this bank file lie in the package itself (the Slovenian bank does)? Such a bank stays."""
+    return os.path.dirname(os.path.abspath(path)) == os.path.abspath(BUNDLED_DATA_DIR)
+
+
 def list_banks() -> list[BankInfo]:
     """Every bank on this disk: the parliament's first, then the others.
 
@@ -534,7 +542,8 @@ def list_banks() -> list[BankInfo]:
         out.append(
             BankInfo(
                 record.name, record.kind, _in_words(record.language), record.path, record.made, record.etalons,
-                _alphabet(record.letters), dict(record.card), record.kind != "built in", backup, record.language,
+                _alphabet(record.letters), dict(record.card),
+                record.kind != "built in" and not _of_the_package(record.path), backup, record.language,
                 record.file_format, not left_out.get(record.name, ""), left_out.get(record.name, ""),
             )  # fmt: skip
         )
@@ -576,6 +585,11 @@ def remove_bank(name: str) -> str:
         others = ", ".join(r.name for r in records if r.kind != "built in") or "none"
         raise EtalonError(
             f"there is no bank called '{name}' on this disk. The banks that can be removed: {others}"
+        )
+    if _of_the_package(record.path):
+        raise EtalonError(
+            f"the bank '{name}' comes with Etalon: it cannot be removed. A bank of your own for the same "
+            "language is used beside it, or instead of it when asked for by name (--bank)"
         )
     if record.path == MORE_BANKS_FILE:
         _take_out_of_shared_file(name)

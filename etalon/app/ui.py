@@ -23,6 +23,7 @@ from ..errors import EtalonError
 from ..laying import align, fit_limit
 from ..output import FORMATS, save
 from ..soundbank import bank_file, list_banks, remove_bank
+from ..config import BUNDLED_DATA_DIR, LANGUAGE_NAMES, SLOVENIAN, SLOVENIAN_BANK
 from ..text import BUILT_IN, MEASURED
 
 _PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui.html")
@@ -136,7 +137,21 @@ def _languages() -> list[dict]:
     ]
     for entry in list_banks():
         if entry.kind == "language":
-            known.append({"code": entry.language, "name": entry.language, "measured": False, "own": True})
+            # a language whose bank comes with the package (Slovenian) is not "your bank" on the page
+            code = entry.language
+            # (also when the user has banks of his own for it beside the one of the package: the language is still Etalon's)
+            of_the_package = os.path.dirname(os.path.abspath(entry.path)) == os.path.abspath(BUNDLED_DATA_DIR) or (
+                code == SLOVENIAN and os.path.isfile(os.path.join(BUNDLED_DATA_DIR, SLOVENIAN_BANK + ".etalon"))
+            )
+            known.append(
+                {
+                    "code": code,
+                    "name": LANGUAGE_NAMES.get(code, code),
+                    "measured": of_the_package and code in MEASURED,
+                    "shared": False,
+                    "own": not of_the_package,
+                }
+            )
     return known
 
 
@@ -146,6 +161,8 @@ def _banks() -> list[dict]:
 
     out = []
     for entry in list_banks():
+        # a bank that lies in the package (the parliament's, the Slovenian one) comes with Etalon and stays
+        of_the_package = entry.kind == "built in" or os.path.dirname(os.path.abspath(entry.path)) == os.path.abspath(BUNDLED_DATA_DIR)  # fmt: skip
         out.append(
             {
                 "name": entry.name,
@@ -164,7 +181,7 @@ def _banks() -> list[dict]:
                 # the same, piece by piece, for the card of the bank on the page
                 "badge": (
                     "Comes with Etalon"
-                    if entry.kind == "built in"
+                    if of_the_package
                     else f"First bank of {entry.language}" if entry.kind == "language" else "One more bank"
                 ),
                 "codes": entry.languages.split(", "),

@@ -18,6 +18,7 @@ from ..text.languages import default_bank, use_language
 from ..config import DEFAULT_FIT_LIMIT, SAMPLE_RATE, SLIDES, START_ROWS, START_WORDS, row_to_seconds
 from ..errors import EtalonError
 from ..audio.features import band_spread, level, log_bands_long, power, rows, rows_from_power, with_context
+from .edges import end_by_fall, end_mode
 from .path import Laid, lay, lay_long
 from .slide import MODES, lay_on_every_slide, one_voice, slide_mode, slide_of_first_pieces
 from ..text.words import read_text, said
@@ -103,18 +104,23 @@ def align_all(pieces: Sequence[dict], how: str | None = None, bank: Bank | None 
     else:
         label = "several voices: a slide for every piece"
 
+    pause_ends = end_mode() == "pause"  # a trial: see edges.py
     for index, piece in enumerate(todo):
         done_s += len(piece["x"]) / SAMPLE_RATE
         laid = None
         if slide_index is not None:
             used = slide_index
-            laid = lay(bank, rows(piece["x"], used), piece["lay"])
+            laid = lay(bank, rows(piece["x"], used), piece["lay"], pause_ends)
         else:
             every = lay_on_every_slide(bank, piece)
             if every is not None:
                 used = int(np.argmax([result.fit for result in every]))
                 laid = every[used]
+                if pause_ends:  # the slide is chosen as always; the piece is laid once more in it
+                    laid = lay(bank, rows(piece["x"], used), piece["lay"], True) or laid
         if laid is not None:
+            if end_mode() == "fall":
+                laid = end_by_fall(laid, piece["x"], used)
             _store(piece, laid, used)
             n_laid += 1
             n_words += len(laid.words)

@@ -17,7 +17,7 @@ HOW THE STORE IS LAID OUT. Every bank has a folder of its own, and a name that e
     youtube/v1/card.json               its card (a copy of the one inside the file, so that the store
                                        can be listed without fetching every bank)
     youtube/v2/youtube-v2.etalon ...
-    sl/sl.etalon, sl/card.json         a bank whose name has no version
+    sk/sk.etalon, sk/card.json         a bank whose name has no version
 
 A name in the store is a version: it is not written over by ANOTHER bank unless `overwrite` says
 so - a bank that changes gets a new name (youtube-v2). Sending the very same bank again (the same
@@ -80,7 +80,7 @@ def _said(problem: Exception, repo: str) -> EtalonError:
 
 def place(name: str) -> str:
     """The folder of a bank in the store: FAMILY/VERSION for a name that ends in a version
-    (youtube-v2 -> youtube/v2), else the name itself (sl -> sl)."""
+    (youtube-v2 -> youtube/v2), else the name itself (sk -> sk)."""
     versioned = re.fullmatch(r"(.+)-(v[0-9][a-z0-9._]*)", name)
     return f"{versioned.group(1)}/{versioned.group(2)}" if versioned else name
 

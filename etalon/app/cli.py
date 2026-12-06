@@ -114,7 +114,7 @@ def _bank_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="etalon bank",
         description="Make a bank of sounds from a dataset that has the times of its letters: the bank of a new "
-        "language (--lang sl), or one more bank for a language that has one (--lang sr --name youtube-v1).",
+        "language (--lang sk), or one more bank for a language that has one (--lang sr --name youtube-v1).",
     )
     parser.add_argument(
         "dataset",
@@ -126,12 +126,12 @@ def _bank_parser() -> argparse.ArgumentParser:
         "--lang",
         required=True,
         help="the language of the speech: sr (hr, bs, me), or a short code of your own for another language, "
-        "e.g. sl. A language that has no bank yet gets its first; one that has a bank gets one more",
+        "e.g. sk. A language that has no bank yet gets its first; one that has a bank gets one more",
     )
     parser.add_argument(
         "--name",
-        help="the name of the bank, e.g. sl-v1 or youtube-v1 (needed for sr, hr, bs, me; without it the bank "
-        "of another language is called by its code). A bank that changes gets a new name: sl-v2",
+        help="the name of the bank, e.g. sk-v1 or youtube-v1 (needed for sr, hr, bs, me; without it the bank "
+        "of another language is called by its code). A bank that changes gets a new name: sk-v2",
     )
     parser.add_argument("--audio_column", help="the column with the sound")
     parser.add_argument("--letters_column", help="the column with [{letter, start, end}] of every row")
