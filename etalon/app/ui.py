@@ -15,10 +15,15 @@ import sys
 import tempfile
 import threading
 import uuid
+import wave
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import numpy as np
+
+from ..audio.reading import read_sound
+from ..config import SAMPLE_RATE
 from ..errors import EtalonError
 from ..laying import align, fit_limit
 from ..output import FORMATS, save
@@ -127,6 +132,26 @@ def _start(kind: str, work) -> _Job:
 # the three kinds of work
 # ------------------------------------------------------------------------------------------------
 _uploads: dict[str, str] = {}
+_cut_from: dict[str, np.ndarray] = {}  # the samples of the recording words were last cut from (one at a time)
+
+
+def _samples_of(path: str) -> np.ndarray:
+    """The samples of a recording as Etalon reads them, kept while words are cut from it."""
+    if path not in _cut_from:
+        _cut_from.clear()
+        _cut_from[path] = np.asarray(read_sound(path), dtype="<i2")
+    return _cut_from[path]
+
+
+def _wav(samples: np.ndarray) -> bytes:
+    """Samples -> the bytes of a plain 16 kHz mono wav."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(SAMPLE_RATE)
+        handle.writeframes(np.asarray(samples, dtype="<i2").tobytes())
+    return out.getvalue()
 _work_dir = tempfile.mkdtemp(prefix="etalon-ui-")
 
 
@@ -355,6 +380,21 @@ class _Handler(BaseHTTPRequestHandler):
                 self._file(
                     path, _AUDIO_MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
                 )
+            elif url.path == "/api/cut":
+                # ONE WORD, CUT TO THE SAMPLE: the very samples Etalon laid the text over, from `from` to `to` seconds, as a small
+                # wav. The player of a browser stops a little late and jumps a little off (more so in an mp3); a cut made here
+                # holds exactly what the times say - so what is heard is Etalon's cut, not the player's.
+                path = _uploads.get(query.get("id", ""))
+                if not path:
+                    return self._json({"error": "no such recording"}, 404)
+                try:
+                    start, end = float(query.get("from", "")), float(query.get("to", ""))
+                except ValueError:
+                    return self._json({"error": "from and to must be seconds"}, 400)
+                samples = _samples_of(path)
+                first = max(0, min(len(samples), int(round(start * SAMPLE_RATE))))
+                after = max(first, min(len(samples), int(round(end * SAMPLE_RATE))))
+                self._send(_wav(samples[first:after]), "audio/wav")
             elif url.path == "/api/save":
                 job = _jobs.get(query.get("id", ""))
                 kind = query.get("format", "")

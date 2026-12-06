@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cawn-etalon"
-version = "0.2.0"
+version = "0.2.1"
 description = "Where every word and every letter of a known text begins and ends in its sound. No model, no training: numpy only."
 readme = "README.md"
 requires-python = ">=3.9"

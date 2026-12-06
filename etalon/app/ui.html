@@ -138,6 +138,7 @@ details.more .field{margin-top:12px;max-width:340px}
 .seg button[aria-pressed=true]{background:var(--raise);color:var(--ink)}
 .ctl label{font-size:13.5px;color:var(--mut);display:flex;align-items:center;gap:7px}
 .ctl input[type=checkbox]{accent-color:var(--brass);width:16px;height:16px}
+.ctl input[type=number]{width:78px;min-height:32px;padding:4px 8px;font-variant-numeric:tabular-nums}
 .keys{margin-left:auto;font-size:12.5px;color:var(--faint)}
 kbd{font:11.5px var(--mono);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--mut);background:var(--panel)}
 
@@ -305,8 +306,9 @@ dialog.bad .dnote{visibility:hidden}
         <span class="time" id="time">0:00 / 0:00</span>
         <span class="seg" role="group" aria-label="Speed"><button data-rate="1" aria-pressed="true">1×</button><button data-rate="0.75" aria-pressed="false">0.75×</button><button data-rate="0.5" aria-pressed="false">0.5×</button></span>
         <span class="seg" role="group" aria-label="Zoom of the ruler"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></span>
-        <label><input type="checkbox" id="one">Play only the clicked word</label>
+        <label title="A clicked word is then played alone, cut exactly at its start and its end - what you hear is the cut itself."><input type="checkbox" id="one">Play only the clicked word</label>
         <label><input type="checkbox" id="follow" checked>Follow the text</label>
+        <label title="The sound reaches the ear a little after the page draws, so the word is lit this much later than its time. Raise it if the light comes too early, lower it if it comes too late.">Light later by <input type="number" id="lag" value="120" step="10" min="-300" max="600" aria-label="Light the word later by so many milliseconds"> ms</label>
         <span class="keys"><kbd>Space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> word by word</span>
       </div>
     </div>
@@ -500,11 +502,11 @@ $("goRec").onclick = run("rec", $("goRec"), async line => {
   const job = await api("/api/recording", {audio:up.id, text:$("txt").value, lang:$("lang").value, slide:$("slide").value, fit:$("fit").value});
   jobId = job.id; return job;
 }, r => { laid = r; showResult(); });
-$("again").onclick = () => { audio.pause(); $("result").hidden = true; $("setup").hidden = false; scrollTo(0, 0); };
+$("again").onclick = () => { audio.pause(); stopCut(); $("result").hidden = true; $("setup").hidden = false; scrollTo(0, 0); };
 
 /* ---------- the recording: the result ---------- */
 const audio = $("audio"), HEAD = 0.26;
-let PX = 110, W = [], starts = [], cur = -1, stopAt = null, shown = [-1, -1];
+let PX = 110, W = [], starts = [], cur = -1, stopAt = null, shown = [-1, -1], recId = "";
 
 function showResult() {
   const r = laid, ok = r.match, n = r.words.filter(w => w.start !== null).length;
@@ -529,7 +531,7 @@ function showResult() {
   $("weak").innerHTML = weak.map(x => `<li><button data-k="${x.k}"><span>${esc(x.w.word)}</span><time>${mmss(x.w.start)}</time></button></li>`).join("") || `<li class="hint">Nothing to show.</li>`;
   $("weak").querySelectorAll("button").forEach(b => b.onclick = () => jump(+b.dataset.k));
 
-  drawRuler(); cur = -1; audio.src = "/api/audio?id=" + r.audio; setRate(1);
+  drawRuler(); cur = -1; stopCut(); recId = r.audio; audio.src = "/api/audio?id=" + r.audio; setRate(1);
   $("setup").hidden = true; $("result").hidden = false; scrollTo({top:0});
 }
 function drawRuler() {
@@ -539,7 +541,26 @@ function drawRuler() {
   const step = PX >= 90 ? 5 : PX >= 45 ? 10 : 30;
   for (let s = 0; s <= dur; s += step) { const e = document.createElement("span"); e.className = "sec"; e.style.left = s * PX + "px"; e.textContent = mmss(s); $("track").appendChild(e); }
 }
-function jump(k) { audio.currentTime = W[k].start + 0.001; stopAt = $("one").checked ? W[k].end : null; audio.play(); }
+function lagSeconds() { const v = parseFloat($("lag").value); return (isFinite(v) ? Math.max(-300, Math.min(600, v)) : 0) / 1000; }
+try { const kept = localStorage.getItem("etalon-lag"); if (kept !== null && isFinite(parseFloat(kept))) $("lag").value = parseFloat(kept); } catch (e) {}   // the lag chosen last time
+$("lag").addEventListener("change", () => { try { localStorage.setItem("etalon-lag", $("lag").value); } catch (e) {} });
+// ONE WORD ALONE is not played by the player of the page (it stops a little late and runs into the next word): its samples are asked
+// from Etalon, cut exactly at the word's times, and played as they are. So what is heard is Etalon's cut and nothing after it.
+let cutCtx = null, cutNode = null, cutAsk = 0;
+function stopCut() { cutAsk++; if (cutNode) { try { cutNode.onended = null; cutNode.stop(); } catch (e) {} cutNode = null; } }
+async function playCut(k) {
+  stopCut(); const ask = cutAsk; audio.pause(); stopAt = null; audio.currentTime = W[k].start + 0.001;   // the page stands on the word, so it is the one lit
+  try {
+    if (!cutCtx) cutCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (cutCtx.state === "suspended") await cutCtx.resume();
+    const bytes = await (await fetch(`/api/cut?id=${encodeURIComponent(recId)}&from=${W[k].start}&to=${W[k].end}`)).arrayBuffer();
+    const buf = await cutCtx.decodeAudioData(bytes);
+    if (ask !== cutAsk) return;                                           // another word was clicked meanwhile
+    const node = cutCtx.createBufferSource(); node.buffer = buf; node.playbackRate.value = audio.playbackRate || 1; node.connect(cutCtx.destination);
+    node.onended = () => { if (cutNode === node) cutNode = null; }; cutNode = node; node.start();
+  } catch (e) { audio.currentTime = W[k].start + 0.001; stopAt = W[k].end; audio.play(); }   // no such player in this browser: the old way
+}
+function jump(k) { if ($("one").checked) return playCut(k); stopCut(); audio.currentTime = W[k].start + 0.001; stopAt = null; audio.play(); }
 function at(time) { let lo = 0, hi = W.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (starts[m] <= time) { k = m; lo = m + 1; } else hi = m - 1; } return k; }
 function blocks(time) {
   const span = $("ruler").clientWidth / PX, a = Math.max(0, at(time - span * HEAD - 2)), b = Math.min(W.length - 1, at(time + span * (1 - HEAD) + 2) + 1);
@@ -553,8 +574,10 @@ function frame() {
     const time = audio.currentTime, dur = audio.duration || laid.minutes * 60;
     if (stopAt !== null && time >= stopAt) { audio.pause(); stopAt = null; }
     $("time").textContent = mmss(time) + " / " + mmss(dur);
-    $("track").style.transform = `translateX(${$("ruler").clientWidth * HEAD - time * PX}px)`; blocks(time);
-    let k = at(time); if (k >= 0 && time > W[k].end + 0.12) k = -1;
+    // the word is lit a little after its time while the sound plays (the sound reaches the ear later than the page draws); when it stands still, exactly at its time
+    const lit = audio.paused ? time : Math.max(0, time - lagSeconds());
+    $("track").style.transform = `translateX(${$("ruler").clientWidth * HEAD - lit * PX}px)`; blocks(lit);
+    let k = at(lit); if (k >= 0 && lit > W[k].end + 0.12) k = -1;
     if (k !== cur) {
       if (cur >= 0) W[cur].el.classList.remove("on");
       if (k >= 0) { W[k].el.classList.add("on");
@@ -565,7 +588,7 @@ function frame() {
   }
   requestAnimationFrame(frame);
 }
-$("play").onclick = () => { stopAt = null; audio.paused ? audio.play() : audio.pause(); };
+$("play").onclick = () => { stopAt = null; stopCut(); audio.paused ? audio.play() : audio.pause(); };
 function icon(playing) { $("icoPlay").toggleAttribute("hidden", playing); $("icoPause").toggleAttribute("hidden", !playing); $("play").setAttribute("aria-label", playing ? "Pause" : "Play"); }
 audio.onplay = () => icon(true); audio.onpause = () => icon(false);
 function setRate(v) { audio.playbackRate = v; document.querySelectorAll("[data-rate]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.rate === v)); }

@@ -133,7 +133,9 @@ etalon ui
 ```
 
 A page opens on this computer (nothing is sent anywhere). Drop a recording, paste its text, and
-hear the result with the word that sounds lit. The same page lays whole datasets and makes banks
+hear the result with the word that sounds lit; the result can be saved as SRT, VTT, JSON, TSV or
+TextGrid. The light comes 120 ms after the word's time, because the sound reaches the ear a little
+after the page draws; the field "Light later by" changes that. The same page lays whole datasets and makes banks
 for other languages, and shows the log of everything it works on.
 
 ### Command line
