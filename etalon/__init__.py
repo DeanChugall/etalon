@@ -1,7 +1,7 @@
 """Etalon - where every word and every letter of a known text begins and ends in its sound.
 
 No model, no training, no graphics card: numpy only.
-Serbian, Croatian and Slovenian (measured); Bosnian, Montenegrin (the Serbian bank, not measured); any
+Serbian, Croatian, Slovenian and Czech (measured); Bosnian, Montenegrin (the Serbian bank, not measured); any
 other language that is said the way it is written, once a bank is made for it.
 
 In the browser
@@ -109,6 +109,11 @@ sl  Slovenian (since 0.2.0): a bank of its own comes with the package (sl-v2). I
     the times it found, and that bank laid the speech again. Numbers are read by `num2words`, in their
     basic form; an abbreviation is laid by its letters; signs (%) and letters Slovenian does not have
     (q, w, x, y) are dropped - write such words the way they are said. Measured.
+cs  Czech (since 0.3.0): a bank of its own comes with the package (cs-v1), made the same way from
+    3 hours of the Czech parliament (ParlaSpeech-CZ 1.0); for the first laying the letters Serbian
+    does not have (ě, ř, ů ...) were laid as the nearest Serbian ones, and from the bank on they are
+    letters of their own. Numbers are read by `num2words`, in their basic form; signs (%) and letters
+    Czech does not have are dropped. Measured.
 another language, if its words are said the way they are written: make its bank once, from a dataset
     that has the times of its letters (from another aligner), then use it by its code:
 
@@ -150,6 +155,10 @@ Measured
 - Slovenian, with its own bank, 200 sentences of 12 speakers kept out of the bank: 84.4 % of word
   starts within 50 ms of the Slovenian model of MFA; 86.1 % within 50 ms of the word times
   ParlaSpeech-SI carries, once the constant shift is out (MFA on the same: 85.0 %).
+- Czech, with its own bank, 200 sentences of 13 speakers kept out of the bank, once the constant
+  shift is out: 94.7 % of word starts and 90.0 % of word ends within 50 ms of the Czech model of
+  MFA; 87.1 % of word starts within 50 ms of the word times ParlaSpeech-CZ carries (MFA: 89.1 %;
+  the Serbian bank with the letters mapped: 85.3 %).
 - The text check: the right text explains 76-91 % (12 videos); a wrong one 30-52 % on plain speech.
 Not measured: the second laying of a whole recording when several voices are found.
 
@@ -157,7 +166,9 @@ Data
 ----
 The package needs the spread of the bands and the bank of the parliament. An installed package carries
 them in `etalon/data/`; ETALON_DATA points at another folder. The bank of the parliament is derived
-from ParlaSpeech-RS 4.0 (CLARIN.SI), licence CC BY-SA 4.0. Another language needs a bank of its own:
+from ParlaSpeech-RS 4.0 (CLARIN.SI), licence CC BY-SA 4.0; the banks of Slovenian and Czech, which come
+with it too, from ParlaSpeech-SI 4.0 and ParlaSpeech-CZ 1.0 (CLARIN.SI), under the same licence. Any
+other language needs a bank of its own:
 `etalon.make_bank` builds one from speech with known letter times.
 """
 
@@ -197,7 +208,7 @@ from .soundbank import (
 )
 from .text import BUILT_IN as LANGUAGES, language, letters_of, number, read_text, said, use_language
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 __all__ = [
     "align",

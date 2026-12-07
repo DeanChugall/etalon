@@ -3,7 +3,8 @@
 A language is: the letters a word is reduced to, how a number written in digits is said, and a bank
 of sounds. Serbian, Croatian, Bosnian and Montenegrin share their letters and their sounds, so they
 share the bank of the Serbian parliament. Slovenian has a bank of its own, which comes with the
-package since 0.2.0. Measured on Serbian, Croatian and Slovenian (see MEASURED).
+package since 0.2.0, and so has Czech since 0.3.0. Measured on Serbian, Croatian, Slovenian and
+Czech (see MEASURED).
 
 Any other language whose words are said the way they are written needs only a bank of its own,
 made once from speech with known letter times:
@@ -46,7 +47,7 @@ BUILT_IN = {
 }
 
 # The languages whose accuracy was measured against the word times of another aligner.
-MEASURED = ("sr", "hr", "sl")
+MEASURED = ("sr", "hr", "sl", "cs")
 
 assert tuple(BUILT_IN) == BUILT_IN_LANGUAGES  # config.py names them too, for the bank files
 

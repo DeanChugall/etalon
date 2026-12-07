@@ -51,7 +51,11 @@ PARLIAMENT = "parliament"  # the name of the bank that comes with the package
 # and the name of its bank. A user's own bank for it is used beside this one, or instead of it.
 SLOVENIAN = "sl"
 SLOVENIAN_BANK = "sl-v2"
-LANGUAGE_NAMES = {SLOVENIAN: "Slovenian"}
+CZECH = "cs"  # since 0.3.0
+CZECH_BANK = "cs-v1"
+LANGUAGE_NAMES = {SLOVENIAN: "Slovenian", CZECH: "Czech"}
+# Every language whose bank comes with the package, and the name of that bank.
+PACKAGE_BANKS = {SLOVENIAN: SLOVENIAN_BANK, CZECH: CZECH_BANK}
 
 # --- the rows of the sound ----------------------------------------------------------------------
 SAMPLE_RATE = 16000

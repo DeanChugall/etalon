@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cawn-etalon"
-version = "0.2.1"
+version = "0.3.0"
 description = "Where every word and every letter of a known text begins and ends in its sound. No model, no training: numpy only."
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "Apache-2.0"}
-keywords = ["forced alignment", "speech", "Serbian", "Croatian", "Slovenian", "subtitles"]
+keywords = ["forced alignment", "speech", "Serbian", "Croatian", "Slovenian", "Czech", "subtitles"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: Apache Software License",

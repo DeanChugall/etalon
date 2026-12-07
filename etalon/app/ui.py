@@ -28,7 +28,7 @@ from ..errors import EtalonError
 from ..laying import align, fit_limit
 from ..output import FORMATS, save
 from ..soundbank import bank_file, list_banks, remove_bank
-from ..config import BUNDLED_DATA_DIR, LANGUAGE_NAMES, SLOVENIAN, SLOVENIAN_BANK
+from ..config import BUNDLED_DATA_DIR, LANGUAGE_NAMES, PACKAGE_BANKS
 from ..text import BUILT_IN, MEASURED
 
 _PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui.html")
@@ -162,11 +162,11 @@ def _languages() -> list[dict]:
     ]
     for entry in list_banks():
         if entry.kind == "language":
-            # a language whose bank comes with the package (Slovenian) is not "your bank" on the page
+            # a language whose bank comes with the package (Slovenian, Czech) is not "your bank" on the page
             code = entry.language
             # (also when the user has banks of his own for it beside the one of the package: the language is still Etalon's)
             of_the_package = os.path.dirname(os.path.abspath(entry.path)) == os.path.abspath(BUNDLED_DATA_DIR) or (
-                code == SLOVENIAN and os.path.isfile(os.path.join(BUNDLED_DATA_DIR, SLOVENIAN_BANK + ".etalon"))
+                code in PACKAGE_BANKS and os.path.isfile(os.path.join(BUNDLED_DATA_DIR, PACKAGE_BANKS[code] + ".etalon"))
             )
             known.append(
                 {
@@ -186,7 +186,7 @@ def _banks() -> list[dict]:
 
     out = []
     for entry in list_banks():
-        # a bank that lies in the package (the parliament's, the Slovenian one) comes with Etalon and stays
+        # a bank that lies in the package (the parliament's, the Slovenian and the Czech one) comes with Etalon and stays
         of_the_package = entry.kind == "built in" or os.path.dirname(os.path.abspath(entry.path)) == os.path.abspath(BUNDLED_DATA_DIR)  # fmt: skip
         out.append(
             {

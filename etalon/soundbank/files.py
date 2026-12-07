@@ -4,8 +4,9 @@ A bank is a file NAME.etalon (see format.py). Three kinds are told apart:
 
   built in   the parliament's bank, which comes with the package. Serbian, Croatian, Bosnian and
              Montenegrin are laid with it. It can be neither replaced nor removed.
-             Since 0.2.0 a bank of Slovenian (sl-v2.etalon) comes with the package too: it is a
-             "language" bank like any other, only it lies in the package and cannot be removed.
+             Since 0.2.0 a bank of Slovenian (sl-v2.etalon), and since 0.3.0 one of Czech
+             (cs-v1.etalon), come with the package too: each is a "language" bank like any other,
+             only it lies in the package and cannot be removed.
   language   the FIRST bank of another language: the one of its banks that was made earliest.
              It may be called by the code of the language (sk.etalon) or by any name (sk-v1.etalon);
              the language it is for is written in its card. A language is there as soon as one
@@ -522,7 +523,7 @@ def convert_bank(name: str) -> str:
 # listing and removing
 # ------------------------------------------------------------------------------------------------
 def _of_the_package(path: str) -> bool:
-    """Does this bank file lie in the package itself (the Slovenian bank does)? Such a bank stays."""
+    """Does this bank file lie in the package itself (the Slovenian and the Czech bank do)? Such a bank stays."""
     return os.path.dirname(os.path.abspath(path)) == os.path.abspath(BUNDLED_DATA_DIR)
 
 

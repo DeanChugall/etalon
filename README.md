@@ -13,7 +13,7 @@
   <a href="https://pypi.org/project/cawn-etalon/" target="_blank"><img src="https://img.shields.io/badge/python-3.9%2B-3c4552?style=flat-square" alt="Python 3.9 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-Apache%202.0-3c4552?style=flat-square" alt="Code licence: Apache 2.0"></a>
   <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank"><img src="https://img.shields.io/badge/banks-CC%20BY--SA%204.0-3c4552?style=flat-square" alt="Licence of the banks: CC BY-SA 4.0"></a>
-  <img src="https://img.shields.io/badge/languages-Serbian%20%7C%20Croatian%20%7C%20Slovenian-69b8a4?style=flat-square" alt="Languages: Serbian, Croatian, Slovenian">
+  <img src="https://img.shields.io/badge/languages-Serbian%20%7C%20Croatian%20%7C%20Slovenian%20%7C%20Czech-69b8a4?style=flat-square" alt="Languages: Serbian, Croatian, Slovenian, Czech">
   <img src="https://img.shields.io/badge/needs-numpy%20only-69b8a4?style=flat-square" alt="Needs numpy only">
   <a href="https://huggingface.co/spaces/datatab/etalon-demo" target="_blank"><img src="https://img.shields.io/badge/demo-Hugging%20Face-d3a64e?style=flat-square" alt="Demo on Hugging Face"></a>
 </p>
@@ -23,8 +23,8 @@ it (forced alignment). It uses **no neural model**, needs **no training and no g
 the whole method is a few hundred lines of numpy and a small bank of sounds that ships with the
 package.
 
-- **Three measured languages:** Serbian, Croatian and Slovenian. Bosnian and Montenegrin work the same way and are not measured yet.
-- **A new language needs no aligner and no dictionary:** the Slovenian bank was made from Slovenian speech and its text alone.
+- **Four measured languages:** Serbian, Croatian, Slovenian and Czech. Bosnian and Montenegrin work the same way and are not measured yet.
+- **A new language needs no aligner and no dictionary:** the Slovenian and the Czech bank were each made from that language's speech and its text alone.
 - **Fast on a plain processor:** between half a minute and two minutes of work for an hour of sound.
 - **Little to prepare:** a recording and its plain text are enough; no times, no subtitles, no cutting.
 - **Any size:** one recording, or a whole dataset read as a stream from Hugging Face.
@@ -51,7 +51,7 @@ etalon recording.wav text.txt --lang sr
 
 That writes two files: `recording.json`, with the second every word of `text.txt` starts and
 ends and the same for every letter, and `recording.srt`, the same text as subtitles. For Croatian
-use `--lang hr`, for Slovenian `--lang sl`.
+use `--lang hr`, for Slovenian `--lang sl`, for Czech `--lang cs`.
 
 Prefer to click? `etalon ui` opens a page on your own computer: drop a recording, paste its text,
 and hear the result with the word that sounds lit.
@@ -71,11 +71,12 @@ The command and the Python module are both called `etalon`.
 | `sr` | Serbian | its own (Serbian parliament) | yes |
 | `hr` | Croatian | the Serbian one | yes |
 | `sl` | Slovenian | its own (Slovenian parliament), new in 0.2.0 | yes |
+| `cs` | Czech | its own (Czech parliament), new in 0.3.0 | yes |
 | `bs`, `me` | Bosnian, Montenegrin | the Serbian one | not yet |
 | any other code | a language said the way it is written | made by you, once (see [Making a bank](#making-a-bank)) | no |
 
 **Numbers written in digits** are read out: by Etalon's own tables for Serbian, Croatian, Bosnian
-and Montenegrin, by the package `num2words` for the others it knows (Slovenian among them). Where
+and Montenegrin, by the package `num2words` for the others it knows (Slovenian and Czech among them). Where
 neither can, write the numbers as words.
 
 **Languages written one way and said another** (English, French) are beyond this method: they
@@ -106,6 +107,30 @@ as *dva tisoč trinajst*, never *dvatisočtrinajstega*), lays an abbreviation by
 as *nlb*), and drops signs (`%`) and letters Slovenian does not have (`q`, `w`, `x`, `y`, `ö`).
 For the best times, write such words the way they are said.
 
+### Czech
+
+```
+etalon recording.wav text.txt --lang cs
+```
+
+The Czech bank (`cs-v1`) comes with the package. It was made the same way as the Slovenian one,
+from 3.0 hours of the Czech parliament (ParlaSpeech-CZ 1.0): 1,687 sentences of 73 speakers.
+Czech is the first language in this chain with letters the Serbian bank has never heard (`ě`, `ř`,
+`ů`, `ň`, `ď`, `ť` and the long vowels). For the first round only, each of them was laid as the
+nearest Serbian letter (`ř` as `ž`, `ě` as `e`, `ť` as `ć` ...); the times found were given back
+to the Czech letters, so in the bank `ř` is a letter of its own. Two rounds, as for Slovenian. No
+tool that knows Czech took part in making it; the Czech model of the Montreal Forced Aligner was
+used only to measure it.
+
+**An honest note.** Against the word times ParlaSpeech-CZ carries, the Czech bank is only a little
+better than the Serbian bank with the Czech letters mapped to Serbian ones (87.1 % against 85.3 % of
+word starts within 50 ms), and the Montreal Forced Aligner does better than both (89.1 %). See
+[Accuracy](#accuracy).
+
+**Not done for Czech yet.** As for Slovenian: a number in digits is read in its basic form, an
+abbreviation is laid by its letters, and signs (`%`) and letters Czech does not have (`ä`, `ö`,
+`ü` ...) are dropped. For the best times, write such words the way they are said.
+
 ## Accuracy
 
 The share of word starts that lie within 50 ms of the times of another aligner. Those times are
@@ -120,6 +145,8 @@ not the truth, only the ruler that exists.
 | Croatian parliament, one hour, Serbian bank | times published with ParlaSpeech-HR | 81.2 % (97.1 % within 100 ms) |
 | Slovenian parliament, 200 sentences of 12 speakers kept out of the bank | Montreal Forced Aligner, Slovenian model | 84.4 % |
 | the same sentences | word times of ParlaSpeech-SI, the constant shift taken out | 86.1 % (MFA on the same: 85.0 %) |
+| Czech parliament, 200 sentences of 13 speakers kept out of the bank | Montreal Forced Aligner, Czech model, the constant shift taken out | 94.7 % (word ends: 90.0 %) |
+| the same sentences | word times of ParlaSpeech-CZ, the constant shift taken out | 87.1 % (MFA on the same: 89.1 %; the Serbian bank, letters mapped: 85.3 %) |
 
 The times of word ends agree with other aligners less than the times of word starts (see
 [Limits](#limits)).
@@ -198,18 +225,19 @@ Every setting is an argument of the command; some can also be set as a variable 
 ## Banks of sounds
 
 > You need this part only to add a language, or to add a bank for speech that sounds unlike a
-> parliament hall. To lay Serbian, Croatian or Slovenian, the banks in the package are enough.
+> parliament hall. To lay Serbian, Croatian, Slovenian or Czech, the banks in the package are enough.
 
 Etalon lays a text over a sound by comparing the sound with a **bank**: the usual sound of every
 half of every letter, next to each of its neighbours. A bank is made once, from speech whose
 letter times are already known, and then used for any recording of that language.
 
-Two banks come with Etalon:
+Three banks come with Etalon:
 
 | bank | made from | lays |
 |---|---|---|
 | `parliament` | speech of the Serbian parliament (ParlaSpeech-RS 4.0) | Serbian, Croatian, Bosnian, Montenegrin |
 | `sl-v2` | speech of the Slovenian parliament (ParlaSpeech-SI 4.0) | Slovenian |
+| `cs-v1` | speech of the Czech parliament (ParlaSpeech-CZ 1.0) | Czech |
 
 You can make more: the bank of a new language, or one more bank for a language that already has
 one (speech from the radio, from video, from a telephone line sounds different from a parliament
@@ -347,10 +375,10 @@ repository. It needs `pip install "cawn-etalon[hf]"` and a login of this compute
   ```
 
 **The licence of a bank.** A bank is made *from* speech, and the licence of that speech decides
-what may be done with the bank. The two banks of the package come from ParlaSpeech 4.0 and are
-shared under the same licence, CC BY-SA 4.0. For your own banks, write the licence of the speech
-into the card with `--licence` while you still know it; before you give a bank to anybody, make
-sure that licence allows it. Etalon does not check this and cannot.
+what may be done with the bank. The three banks of the package come from the ParlaSpeech corpora
+(Serbian and Slovenian 4.0, Czech 1.0) and are shared under the same licence, CC BY-SA 4.0. For
+your own banks, write the licence of the speech into the card with `--licence` while you still
+know it; before you give a bank to anybody, make sure that licence allows it. Etalon does not check this and cannot.
 
 ### The file: `NAME.etalon`
 
@@ -467,10 +495,11 @@ their licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
 |---|---|
 | `etalon/data/bank_parliament.etalon` | [ParlaSpeech-RS 4.0](http://hdl.handle.net/11356/1885) |
 | `etalon/data/sl-v2.etalon` | ParlaSpeech-SI 4.0 ([transcripts](http://hdl.handle.net/11356/1885), [sound](http://hdl.handle.net/11356/1889)) |
+| `etalon/data/cs-v1.etalon` | [ParlaSpeech-CZ 1.0](http://hdl.handle.net/11356/1785) |
 
 **Thanks** to the ParlaSpeech team for the corpora and their word and letter times, which Etalon's
 Serbian bank was made from and which several of the numbers above are measured against; to the authors of the
 [Montreal Forced Aligner](https://montreal-forced-aligner.readthedocs.io/); and to J. Križaj,
 J. Žganec Gros and S. Dobrišek for the Slovenian model of the Montreal Forced Aligner
 ([github.com/jan3zk/forced_alignment](https://github.com/jan3zk/forced_alignment)), used for the
-Slovenian check.
+Slovenian check. ParlaSpeech-CZ 1.0 is by M. Kopp and N. Ljubešić (CLARIN.SI, 2024).
