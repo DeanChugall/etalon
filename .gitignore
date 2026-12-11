@@ -1,4 +1,26 @@
 __pycache__/
+.pytest_cache/
 *.egg-info/
-build/
+*.bak
+*.bak*
 dist/
+build/lib/
+build/bdist.*/
+
+# kept only on the maintainer's computer
+/privatno/
+/CLAUDE.md
+
+# sound and other big files
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.mp4
+*.parquet
+*.pkl
+*.npz
+*.npy
+!package/etalon/data/band_spread.npy
+*.tar.gz
+*.tgz

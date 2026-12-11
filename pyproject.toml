@@ -28,6 +28,7 @@ Homepage = "https://cawnai.com/blog/etalon"
 etalon = "etalon.app.cli:main"
 
 [tool.setuptools.packages.find]
+where = ["package"]
 include = ["etalon", "etalon.*"]
 
 [tool.setuptools.package-data]
@@ -42,3 +43,4 @@ line-length = 110
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["package"]
